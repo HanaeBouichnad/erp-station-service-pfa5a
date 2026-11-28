@@ -140,6 +140,8 @@ PostgreSQL (Docker)  →  Backend (IntelliJ)  →  Vérif. Eureka :8761  →  Fr
 | Connexion refusée avec les comptes | Données initiales non chargées | Vérifier que le service d'authentification est `UP` et sa base initialisée |
 
 
-## Réalisé par : 
+## Réalisé par :
 EZ-ZAHRAOUI El-Mehdi
 BOUICHNAD Hanae
+
+**Année scolaire : 2026/2027**
