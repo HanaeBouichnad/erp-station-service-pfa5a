@@ -45,6 +45,10 @@ public class ReleveIndex {
     @Column(name = "montant_compteur", precision = 12, scale = 2)
     private BigDecimal montantCompteur;
 
+    /** Nom du carburant au moment de la cloture (historise, comme prixUnitaire). */
+    @Column(name = "carburant_nom")
+    private String carburantNom;
+
     /** true si l'index de debut ne correspond pas au dernier index connu (oubli, erreur ou fraude). */
     @Column(name = "index_discontinu", nullable = false)
     private boolean indexDiscontinu;

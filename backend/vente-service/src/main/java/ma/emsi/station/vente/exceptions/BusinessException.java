@@ -31,4 +31,8 @@ public class BusinessException extends RuntimeException {
     public static BusinessException unavailable(String message) {
         return new BusinessException(HttpStatus.SERVICE_UNAVAILABLE, message);
     }
+
+    public static BusinessException forbidden(String message) {
+        return new BusinessException(HttpStatus.FORBIDDEN, message);
+    }
 }

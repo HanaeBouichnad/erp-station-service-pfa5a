@@ -50,8 +50,8 @@ public class VenteService {
      * Une vente en ESPECES/CARTE/CHEQUE n'appelle jamais client-service :
      * une panne de la facturation ne bloque donc pas la piste.
      */
-    public VenteDTO enregistrer(VenteRequest r) {
-        PosteTravail poste = posteService.getPosteOuvert(r.posteId());
+    public VenteDTO enregistrer(VenteRequest r, String utilisateur, boolean tousLesPostes) {
+        PosteTravail poste = posteService.getPosteOuvert(r.posteId(), utilisateur, tousLesPostes);
         Pistolet pistolet = pisteService.getPistolet(r.pistoletId());
         if (!pistolet.isActive() || !pistolet.getPompe().isActive()) {
             throw BusinessException.badRequest("Le pistolet ou la pompe est inactif");

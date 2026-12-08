@@ -28,8 +28,10 @@ public class PosteController {
 
     @PostMapping("/postes/{id}/index-debut")
     @ResponseStatus(HttpStatus.CREATED)
-    public List<ReleveIndexDTO> indexDebut(@PathVariable Long id, @Valid @RequestBody ReleveIndexRequest request) {
-        return posteService.saisirIndexDebut(id, request);
+    public List<ReleveIndexDTO> indexDebut(@PathVariable Long id, @Valid @RequestBody ReleveIndexRequest request,
+            @RequestHeader(value = "X-User", required = false) String utilisateur,
+            @RequestHeader(value = "X-Role", required = false) String role) {
+        return posteService.saisirIndexDebut(id, request, utilisateur, voitTousLesPostes(role));
     }
 
     @GetMapping("/postes/{id}/releves")
@@ -37,14 +39,42 @@ public class PosteController {
         return posteService.releves(id);
     }
 
+    /** Un pompiste ne voit que ses propres postes ouverts ; gerant/admin voient tout (X-Role ajoute par la Gateway). */
     @GetMapping("/postes/ouverts")
-    public List<PosteDTO> ouverts() {
-        return posteService.findOuverts();
+    public List<PosteDTO> ouverts(
+            @RequestHeader(value = "X-User", required = false) String utilisateur,
+            @RequestHeader(value = "X-Role", required = false) String role) {
+        return posteService.findOuverts(utilisateur, voitTousLesPostes(role));
     }
 
     @PostMapping("/postes/{id}/cloturer")
-    public ClotureDTO cloturer(@PathVariable Long id, @Valid @RequestBody ClotureRequest request) {
-        return posteService.cloturer(id, request);
+    public ClotureDTO cloturer(@PathVariable Long id, @Valid @RequestBody ClotureRequest request,
+            @RequestHeader(value = "X-User", required = false) String utilisateur,
+            @RequestHeader(value = "X-Role", required = false) String role) {
+        return posteService.cloturer(id, request, utilisateur, voitTousLesPostes(role));
+    }
+
+    /** Un pompiste ne voit que ses propres postes ; gerant/admin voient tout (X-Role ajoute par la Gateway). */
+    @GetMapping("/postes/historique")
+    public List<PosteHistoriqueDTO> historique(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate debut,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fin,
+            @RequestHeader(value = "X-User", required = false) String utilisateur,
+            @RequestHeader(value = "X-Role", required = false) String role) {
+        LocalDate f = fin != null ? fin : LocalDate.now();
+        LocalDate d = debut != null ? debut : f;
+        return posteService.historique(d, f, utilisateur, voitTousLesPostes(role));
+    }
+
+    @GetMapping("/postes/{id}/cloture")
+    public ClotureDTO clotureDetail(@PathVariable Long id,
+            @RequestHeader(value = "X-User", required = false) String utilisateur,
+            @RequestHeader(value = "X-Role", required = false) String role) {
+        return posteService.clotureDetail(id, utilisateur, voitTousLesPostes(role));
+    }
+
+    private boolean voitTousLesPostes(String role) {
+        return "GERANT".equals(role) || "ADMIN".equals(role);
     }
 
     @GetMapping("/clotures")

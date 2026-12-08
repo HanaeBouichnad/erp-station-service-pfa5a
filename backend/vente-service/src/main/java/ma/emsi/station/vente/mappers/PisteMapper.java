@@ -19,7 +19,11 @@ public final class PisteMapper {
     }
 
     public static PistoletDTO toDto(Pistolet p) {
+        return toDto(p, null);
+    }
+
+    public static PistoletDTO toDto(Pistolet p, String carburantNom) {
         return new PistoletDTO(p.getId(), p.getNumero(), p.getCuveId(), p.getPompe().getNumero(),
-                p.getDernierIndex(), p.isActive());
+                p.getDernierIndex(), p.isActive(), carburantNom);
     }
 }

@@ -23,8 +23,11 @@ public class VenteController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public VenteDTO enregistrer(@Valid @RequestBody VenteRequest request) {
-        return venteService.enregistrer(request);
+    public VenteDTO enregistrer(@Valid @RequestBody VenteRequest request,
+            @RequestHeader(value = "X-User", required = false) String utilisateur,
+            @RequestHeader(value = "X-Role", required = false) String role) {
+        boolean tousLesPostes = "GERANT".equals(role) || "ADMIN".equals(role);
+        return venteService.enregistrer(request, utilisateur, tousLesPostes);
     }
 
     @GetMapping
