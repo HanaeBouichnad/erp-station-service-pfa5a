@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { environment } from '../../environments/environment';
-import { Cloture, ModePaiement, ParametreControle, Pistolet, Poste, ReleveIndex, Vente } from '../core/models';
+import { Cloture, ModePaiement, ParametreControle, Pistolet, Poste, PosteHistorique, ReleveIndex, Vente } from '../core/models';
 
 /** Appels vers vente-service (via la Gateway). */
 @Injectable({ providedIn: 'root' })
@@ -46,6 +46,14 @@ export class VenteService {
 
   cloturer(posteId: number, totalPhysique: number, indexFin: { pistoletId: number; index: number }[]) {
     return this.http.post<Cloture>(`${this.api}/postes/${posteId}/cloturer`, { totalPhysique, indexFin });
+  }
+
+  historique(debut: string, fin: string) {
+    return this.http.get<PosteHistorique[]>(`${this.api}/postes/historique`, { params: { debut, fin } });
+  }
+
+  clotureDetail(posteId: number) {
+    return this.http.get<Cloture>(`${this.api}/postes/${posteId}/cloture`);
   }
 
   parametresControle() {

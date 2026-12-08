@@ -16,6 +16,7 @@ import ma.emsi.station.vente.repositories.ClotureCaisseRepository;
 import ma.emsi.station.vente.repositories.PosteTravailRepository;
 import ma.emsi.station.vente.repositories.ReleveIndexRepository;
 import ma.emsi.station.vente.repositories.VenteRepository;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,6 +25,7 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
@@ -43,6 +45,11 @@ import java.util.stream.Collectors;
 public class PosteService {
 
     private static final double EPSILON = 0.0005;
+
+    /** Ordre d'affichage impose : P1-1, P1-2, P2-1... (numero de pompe puis de pistolet). */
+    private static final Comparator<ReleveIndex> PAR_POMPE_PISTOLET =
+            Comparator.comparing((ReleveIndex r) -> r.getPistolet().getPompe().getNumero())
+                    .thenComparing(r -> r.getPistolet().getNumero());
 
     private final PosteTravailRepository posteRepository;
     private final ClotureCaisseRepository clotureRepository;
@@ -70,10 +77,10 @@ public class PosteService {
     }
 
     /** Releve des index de debut. Signale un index qui ne suit pas la fin du poste precedent. */
-    public List<ReleveIndexDTO> saisirIndexDebut(Long posteId, ReleveIndexRequest r) {
-        PosteTravail poste = getPosteOuvert(posteId);
+    public List<ReleveIndexDTO> saisirIndexDebut(Long posteId, ReleveIndexRequest r, String utilisateur, boolean tousLesPostes) {
+        PosteTravail poste = getPosteOuvert(posteId, utilisateur, tousLesPostes);
         ParametreControle param = parametreService.getEntity();
-        List<ReleveIndexDTO> resultat = new ArrayList<>();
+        List<ReleveIndex> resultat = new ArrayList<>();
         for (IndexPistoletRequest i : r.releves()) {
             Pistolet pistolet = pisteService.getPistolet(i.pistoletId());
             if (releveRepository.existsByPosteIdAndPistoletId(posteId, pistolet.getId())) {
@@ -95,26 +102,35 @@ public class PosteService {
                     .indexDebut(i.index())
                     .indexDiscontinu(discontinu)
                     .build());
-            resultat.add(CaisseMapper.toDto(releve));
+            resultat.add(releve);
         }
-        return resultat;
+        return resultat.stream().sorted(PAR_POMPE_PISTOLET).map(CaisseMapper::toDto).toList();
     }
 
     @Transactional(readOnly = true)
     public List<ReleveIndexDTO> releves(Long posteId) {
-        return releveRepository.findByPosteIdOrderById(posteId).stream().map(CaisseMapper::toDto).toList();
+        return releveRepository.findByPosteIdOrderById(posteId).stream()
+                .sorted(PAR_POMPE_PISTOLET).map(CaisseMapper::toDto).toList();
     }
 
+    /** Un pompiste ne voit que ses propres postes ouverts ; gerant/admin voient tous les postes ouverts. */
     @Transactional(readOnly = true)
-    public List<PosteDTO> findOuverts() {
-        return posteRepository.findByStatut(StatutPoste.OUVERT).stream().map(CaisseMapper::toDto).toList();
+    public List<PosteDTO> findOuverts(String utilisateur, boolean tousLesPostes) {
+        List<PosteTravail> ouverts = posteRepository.findByStatut(StatutPoste.OUVERT);
+        return ouverts.stream()
+                .filter(p -> tousLesPostes || p.getPompiste().equals(utilisateur))
+                .map(CaisseMapper::toDto)
+                .toList();
     }
 
-    public PosteTravail getPosteOuvert(Long id) {
+    public PosteTravail getPosteOuvert(Long id, String utilisateur, boolean tousLesPostes) {
         PosteTravail p = posteRepository.findById(id)
                 .orElseThrow(() -> BusinessException.notFound("Poste introuvable : " + id));
         if (p.getStatut() != StatutPoste.OUVERT) {
             throw BusinessException.badRequest("Le poste " + id + " est deja cloture");
+        }
+        if (!tousLesPostes && !p.getPompiste().equals(utilisateur)) {
+            throw BusinessException.forbidden("Ce poste ne vous appartient pas");
         }
         return p;
     }
@@ -127,10 +143,11 @@ public class PosteService {
      * 4. ecart = argent compte - (fond de caisse + especes attendues), compare au seuil parametre
      * Sans releve d'index, on revient au calcul simple : fond + ventes especes saisies.
      */
-    public ClotureDTO cloturer(Long posteId, ClotureRequest r) {
-        PosteTravail poste = getPosteOuvert(posteId);
+    public ClotureDTO cloturer(Long posteId, ClotureRequest r, String utilisateur, boolean tousLesPostes) {
+        PosteTravail poste = getPosteOuvert(posteId, utilisateur, tousLesPostes);
         ParametreControle param = parametreService.getEntity();
-        List<ReleveIndex> releves = releveRepository.findByPosteIdOrderById(posteId);
+        List<ReleveIndex> releves = releveRepository.findByPosteIdOrderById(posteId).stream()
+                .sorted(PAR_POMPE_PISTOLET).toList();
 
         double volumeCompteurs = 0.0;
         BigDecimal montantCompteurs = BigDecimal.ZERO;
@@ -157,6 +174,7 @@ public class PosteService {
                 releve.setVolumeCompteur(volume);
                 releve.setPrixUnitaire(cuve.prixVente());
                 releve.setMontantCompteur(montant);
+                releve.setCarburantNom(cuve.carburantNom());
                 pistolet.setDernierIndex(fin);
 
                 enregistrerVenteEspecesNonSaisie(poste, pistolet, cuve, volume);
@@ -202,7 +220,7 @@ public class PosteService {
                 .nbIndexDiscontinus(discontinus)
                 .poste(poste)
                 .build());
-        return CaisseMapper.toDto(c, releves);
+        return CaisseMapper.toDto(c, releves, venteRepository.findByPosteId(posteId), carburantParCuve());
     }
 
     /** Le volume compteur non couvert par des ventes saisies est une vente especes : on l'enregistre et on sort le stock. */
@@ -257,10 +275,59 @@ public class PosteService {
 
     @Transactional(readOnly = true)
     public List<ClotureDTO> findClotures(LocalDate debut, LocalDate fin) {
+        Map<Long, String> carburants = carburantParCuve();
         return clotureRepository
                 .findByDateClotureBetweenOrderByDateClotureDesc(debut.atStartOfDay(), fin.plusDays(1).atStartOfDay())
                 .stream()
-                .map(c -> CaisseMapper.toDto(c, releveRepository.findByPosteIdOrderById(c.getPoste().getId())))
+                .map(c -> CaisseMapper.toDto(c, releveParPoste(c.getPoste().getId()),
+                        venteRepository.findByPosteId(c.getPoste().getId()), carburants))
                 .toList();
+    }
+
+    /**
+     * Historique des postes OUVERTS et CLOTURES sur la periode (ouverture entre debut et fin inclus).
+     * Un pompiste ne voit que ses propres postes ; gerant/admin voient tout.
+     */
+    @Transactional(readOnly = true)
+    public List<PosteHistoriqueDTO> historique(LocalDate debut, LocalDate fin, String utilisateur, boolean tousLesPostes) {
+        LocalDateTime deb = debut.atStartOfDay();
+        LocalDateTime finExclusive = fin.plusDays(1).atStartOfDay();
+        Sort tri = Sort.by(Sort.Direction.DESC, "dateOuverture");
+        List<PosteTravail> postes = tousLesPostes ? posteRepository.findAll(tri) : posteRepository.findByPompiste(utilisateur, tri);
+        return postes.stream()
+                .filter(p -> !p.getDateOuverture().isBefore(deb) && p.getDateOuverture().isBefore(finExclusive))
+                .map(p -> {
+                    ClotureCaisse c = clotureRepository.findByPosteId(p.getId()).orElse(null);
+                    int discontinus = (int) releveParPoste(p.getId()).stream().filter(ReleveIndex::isIndexDiscontinu).count();
+                    return CaisseMapper.toHistoriqueDto(p, c, discontinus);
+                })
+                .toList();
+    }
+
+    /** Detail complet (tableau par pistolet inclus) d'un poste deja cloture. Un pompiste ne peut voir que le sien. */
+    @Transactional(readOnly = true)
+    public ClotureDTO clotureDetail(Long posteId, String utilisateur, boolean tousLesPostes) {
+        PosteTravail poste = posteRepository.findById(posteId)
+                .orElseThrow(() -> BusinessException.notFound("Poste introuvable : " + posteId));
+        if (!tousLesPostes && !poste.getPompiste().equals(utilisateur)) {
+            throw BusinessException.forbidden("Ce poste ne vous appartient pas");
+        }
+        ClotureCaisse c = clotureRepository.findByPosteId(posteId)
+                .orElseThrow(() -> BusinessException.badRequest("Le poste " + posteId + " n'est pas encore cloture"));
+        return CaisseMapper.toDto(c, releveParPoste(posteId), venteRepository.findByPosteId(posteId), carburantParCuve());
+    }
+
+    private List<ReleveIndex> releveParPoste(Long posteId) {
+        return releveRepository.findByPosteIdOrderById(posteId).stream().sorted(PAR_POMPE_PISTOLET).toList();
+    }
+
+    /** Nom du carburant par cuve, pour renseigner le carburant des pistolets sans historique ni vente. */
+    private Map<Long, String> carburantParCuve() {
+        try {
+            return stockClient.findAll().stream()
+                    .collect(Collectors.toMap(CuveInfo::id, CuveInfo::carburantNom, (a, b) -> a));
+        } catch (FeignException e) {
+            return Map.of();
+        }
     }
 }

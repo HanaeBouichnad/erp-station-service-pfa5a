@@ -6,6 +6,7 @@ import ma.emsi.station.vente.dtos.*;
 import ma.emsi.station.vente.entities.Pistolet;
 import ma.emsi.station.vente.entities.Pompe;
 import ma.emsi.station.vente.exceptions.BusinessException;
+import ma.emsi.station.vente.feign.CuveInfo;
 import ma.emsi.station.vente.feign.StockClient;
 import ma.emsi.station.vente.mappers.PisteMapper;
 import ma.emsi.station.vente.repositories.PistoletRepository;
@@ -13,7 +14,10 @@ import ma.emsi.station.vente.repositories.PompeRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /** Parametrage de la piste : pompes et pistolets. */
 @Service
@@ -30,9 +34,21 @@ public class PisteService {
         return pompeRepository.findAll().stream().map(PisteMapper::toDto).toList();
     }
 
+    /** Trie toujours par numero de pompe puis de pistolet (P1-1, P1-2, P2-1...) et joint le nom du carburant. */
     @Transactional(readOnly = true)
     public List<PistoletDTO> findPistolets() {
-        return pistoletRepository.findAll().stream().map(PisteMapper::toDto).toList();
+        Map<Long, String> carburantParCuve;
+        try {
+            carburantParCuve = stockClient.findAll().stream()
+                    .collect(Collectors.toMap(CuveInfo::id, CuveInfo::carburantNom, (a, b) -> a));
+        } catch (FeignException e) {
+            carburantParCuve = Map.of();
+        }
+        Map<Long, String> carburants = carburantParCuve;
+        return pistoletRepository.findAll().stream()
+                .sorted(Comparator.comparing((Pistolet p) -> p.getPompe().getNumero()).thenComparing(Pistolet::getNumero))
+                .map(p -> PisteMapper.toDto(p, carburants.get(p.getCuveId())))
+                .toList();
     }
 
     public PompeDTO createPompe(PompeRequest r) {

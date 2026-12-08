@@ -1,187 +1,319 @@
 <h1>Poste pompiste</h1>
 
+<div class="form-row" style="margin-bottom:16px">
+  <button class="btn" [class.btn-primary]="ongletActif() === 'poste'" [class.btn-light]="ongletActif() !== 'poste'" (click)="ongletActif.set('poste')">Mon poste</button>
+  <button class="btn" [class.btn-primary]="ongletActif() === 'historique'" [class.btn-light]="ongletActif() !== 'historique'" (click)="ongletActif.set('historique')">Historique</button>
+</div>
+
 @if (message()) { <div class="msg msg-ok">{{ message() }}</div> }
 @if (avertissement()) { <div class="msg msg-warn">{{ avertissement() }}</div> }
 @if (erreur()) { <div class="msg msg-err">{{ erreur() }}</div> }
 
-<!-- Choix ou ouverture du poste -->
-<div class="card">
-  <div class="form-row">
-    @if (postes().length) {
-      <div class="field">
-        <label for="poste">Poste ouvert</label>
-        <select id="poste" [ngModel]="posteId()" (ngModelChange)="selectionner($event)">
-          <option [ngValue]="null">-- choisir --</option>
-          @for (p of postes(); track p.id) {
-            <option [ngValue]="p.id">n° {{ p.id }} - {{ p.pompiste }} (depuis {{ p.dateOuverture | date: 'HH:mm' }})</option>
-          }
-        </select>
-      </div>
-    }
-    @if (!monPosteOuvert()) {
-      <div class="field">
-        <label for="fond">Fond de caisse (DH)</label>
-        <input id="fond" class="small" type="number" min="0" [(ngModel)]="fondCaisse" />
-      </div>
-      <button class="btn btn-primary" (click)="ouvrir()">Ouvrir mon poste</button>
-    }
-  </div>
-</div>
+<!-- Detail partage entre "resultat de la cloture" et "voir le detail" de l'historique -->
+<ng-template #detailCloture let-c>
+  <table>
+    <thead>
+      <tr>
+        <th rowspan="2">Pistolet</th><th rowspan="2">Carburant</th>
+        <th rowspan="2" class="num">Index début</th><th rowspan="2" class="num">Index fin</th>
+        <th rowspan="2" class="num">Volume vendu (L)</th><th rowspan="2" class="num">Prix (DH/L)</th>
+        <th rowspan="2" class="num">Montant attendu</th><th colspan="3" class="num">Montant versé</th>
+      </tr>
+      <tr>
+        <th class="num">Carte</th><th class="num">Chèque</th><th class="num">Crédit</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (l of c.lignesPistolets; track l.pistoletLibelle) {
+        <tr>
+          <td>{{ l.pistoletLibelle }}</td>
+          <td>{{ l.carburant }}</td>
+          <td class="num">{{ l.indexDebut | number: '1.0-3' }}</td>
+          <td class="num">{{ l.indexFin | number: '1.0-3' }}</td>
+          <td class="num">{{ l.volumeVendu | number: '1.0-3' }}</td>
+          <td class="num">{{ l.prixVente | number: '1.2-2' }}</td>
+          <td class="num">{{ l.montantAttendu | number: '1.2-2' }}</td>
+          <td class="num">{{ l.montantCarte | number: '1.2-2' }}</td>
+          <td class="num">{{ l.montantCheque | number: '1.2-2' }}</td>
+          <td class="num">{{ l.montantCredit | number: '1.2-2' }}</td>
+        </tr>
+      }
+    </tbody>
+    <tfoot>
+      <tr>
+        <td><strong>Total</strong></td><td></td><td></td><td></td>
+        <td class="num"><strong>{{ totalLignes(c.lignesPistolets).volumeVendu | number: '1.0-3' }}</strong></td>
+        <td></td>
+        <td class="num"><strong>{{ totalLignes(c.lignesPistolets).montantAttendu | number: '1.2-2' }}</strong></td>
+        <td class="num"><strong>{{ totalLignes(c.lignesPistolets).montantCarte | number: '1.2-2' }}</strong></td>
+        <td class="num"><strong>{{ totalLignes(c.lignesPistolets).montantCheque | number: '1.2-2' }}</strong></td>
+        <td class="num"><strong>{{ totalLignes(c.lignesPistolets).montantCredit | number: '1.2-2' }}</strong></td>
+      </tr>
+    </tfoot>
+  </table>
 
-@if (poste(); as p) {
-  <!-- Etape 1 : index de debut -->
-  <div class="card">
-    <h2>1. Index de début</h2>
-    @if (releves().length === 0) {
-      <p class="muted">Cochez les pistolets que vous utilisez et vérifiez l'index affiché par le compteur.</p>
-      <table>
-        <thead><tr><th>Utilisé</th><th>Pistolet</th><th class="num">Dernier index connu</th><th>Index lu sur le compteur</th></tr></thead>
-        <tbody>
-          @for (s of saisieDebut; track s.pistolet.id) {
-            <tr>
-              <td><input type="checkbox" [(ngModel)]="s.utilise" /></td>
-              <td>{{ libellePistolet(s.pistolet.id) }}</td>
-              <td class="num">{{ s.pistolet.dernierIndex | number: '1.0-3' }}</td>
-              <td><input type="number" min="0" step="0.001" [(ngModel)]="s.index" [disabled]="!s.utilise" /></td>
-            </tr>
-          }
-        </tbody>
-      </table>
-      <div class="form-row" style="margin-top:12px">
-        <button class="btn btn-primary" (click)="enregistrerIndexDebut()">Enregistrer les index de début</button>
+  <table style="margin-top:12px">
+    <tbody>
+      <tr>
+        <td>Montant versé total<span class="formule">= carte + chèque + crédit + espèces encaissées</span></td>
+        <td class="num">{{ c.montantVerseTotal | number: '1.2-2' }} DH</td>
+      </tr>
+      <tr>
+        <td>Montant attendu total<span class="formule">= Σ (volume vendu × prix de vente)</span></td>
+        <td class="num">{{ c.montantCompteurs | number: '1.2-2' }} DH</td>
+      </tr>
+      <tr>
+        <td>Argent compté<span class="formule">= espèces encaissées + fond de caisse {{ c.fondCaisse | number: '1.2-2' }} DH</span></td>
+        <td class="num">{{ c.totalPhysique | number: '1.2-2' }} DH</td>
+      </tr>
+      <tr>
+        <td>Argent encaissé<span class="formule">= argent compté - fond de caisse</span></td>
+        <td class="num">{{ c.argentEncaisse | number: '1.2-2' }} DH</td>
+      </tr>
+      <tr [class.ligne-alerte]="c.ecartHorsTolerance">
+        <td>
+          <strong>Écart de caisse</strong>
+          <span class="formule">= montant versé total - montant attendu total (toléré : {{ c.seuilEcartApplique | number: '1.2-2' }} DH)</span>
+        </td>
+        <td class="num" [class.negatif]="c.ecartHorsTolerance" [class.positif]="!c.ecartHorsTolerance"><strong>{{ c.ecart | number: '1.2-2' }} DH</strong></td>
+      </tr>
+      <tr><td>Index discontinus</td><td class="num">{{ c.nbIndexDiscontinus }}</td></tr>
+    </tbody>
+  </table>
+</ng-template>
+
+<!-- Onglet Historique -->
+@if (ongletActif() === 'historique') {
+  @if (detailHistorique(); as c) {
+    <div class="card">
+      <button class="btn btn-light" (click)="fermerDetail()">← Retour à l'historique</button>
+      <h2 style="margin-top:12px">Détail du poste n° {{ c.posteId }} ({{ c.pompiste }})</h2>
+      <p class="muted">
+        Ouvert le {{ c.dateOuverture | date: 'dd/MM/yyyy HH:mm' }} — Clôturé le {{ c.dateCloture | date: 'dd/MM/yyyy HH:mm' }}
+      </p>
+      <ng-container *ngTemplateOutlet="detailCloture; context: { $implicit: c }"></ng-container>
+    </div>
+  } @else {
+    <div class="card">
+      <div class="form-row">
+        <h2 style="margin:0 auto 0 0">Historique des postes</h2>
+        <div class="field"><label for="hdeb">Du</label><input id="hdeb" type="date" [(ngModel)]="filtreDebut" /></div>
+        <div class="field"><label for="hfin">Au</label><input id="hfin" type="date" [(ngModel)]="filtreFin" /></div>
+        <button class="btn btn-primary" (click)="chargerHistorique()">Afficher</button>
       </div>
-    } @else {
+
       <table>
-        <thead><tr><th>Pistolet</th><th class="num">Index de début</th><th>Contrôle</th></tr></thead>
+        <thead>
+          <tr>
+            <th>N° poste</th><th>Pompiste</th><th>Ouverture</th><th>Clôture</th>
+            <th class="num">Volume vendu</th><th class="num">Montant attendu</th>
+            <th class="num">Montant versé</th><th class="num">Écart</th>
+            <th class="num">Index discontinus</th><th>Statut</th><th></th>
+          </tr>
+        </thead>
         <tbody>
-          @for (r of releves(); track r.id) {
-            <tr [class.ligne-alerte]="r.indexDiscontinu">
-              <td>{{ libellePistolet(r.pistoletId) }}</td>
-              <td class="num">{{ r.indexDebut | number: '1.0-3' }}</td>
+          @for (h of historique(); track h.posteId) {
+            <tr [class.ligne-alerte]="h.ecartHorsTolerance">
+              <td>{{ h.posteId }}</td>
+              <td>{{ h.pompiste }}</td>
+              <td>{{ h.dateOuverture | date: 'dd/MM HH:mm' }}</td>
+              <td>{{ h.dateCloture ? (h.dateCloture | date: 'dd/MM HH:mm') : '-' }}</td>
+              <td class="num">{{ h.volumeVendu !== null ? (h.volumeVendu | number: '1.0-3') + ' L' : '-' }}</td>
+              <td class="num">{{ h.montantAttendu !== null ? (h.montantAttendu | number: '1.2-2') + ' DH' : '-' }}</td>
+              <td class="num">{{ h.montantVerseTotal !== null ? (h.montantVerseTotal | number: '1.2-2') + ' DH' : '-' }}</td>
+              <td class="num" [class.negatif]="(h.ecart ?? 0) < 0">{{ h.ecart !== null ? (h.ecart | number: '1.2-2') + ' DH' : '-' }}</td>
+              <td class="num">{{ h.nbIndexDiscontinus }}</td>
+              <td><span class="badge" [class.badge-ok]="h.statut === 'OUVERT'">{{ h.statut }}</span></td>
               <td>
-                @if (r.indexDiscontinu) {
-                  <span class="badge badge-danger">Discontinu (attendu {{ r.dernierIndexConnu | number: '1.0-3' }})</span>
-                } @else {
-                  <span class="badge badge-ok">OK</span>
+                @if (h.statut === 'CLOTURE') {
+                  <button class="btn btn-light" (click)="voirDetail(h.posteId)">Voir le détail</button>
                 }
               </td>
             </tr>
+          } @empty {
+            <tr><td colspan="11" class="muted">Aucun poste sur cette période.</td></tr>
           }
         </tbody>
       </table>
-    }
-  </div>
+    </div>
+  }
+}
 
-  <!-- Etape 2 : ventes non payees en especes -->
-  <div class="card">
-    <h2>2. Ventes par carte, chèque ou crédit</h2>
-    <p class="muted">Les ventes en espèces n'ont pas besoin d'être saisies : elles sont calculées à partir des compteurs à la clôture.</p>
-    <div class="form-row">
-      <div class="field">
-        <label for="pistolet">Pistolet</label>
-        <select id="pistolet" [(ngModel)]="venteForm.pistoletId">
-          <option [ngValue]="null">-- choisir --</option>
-          @for (r of releves(); track r.id) {
-            <option [ngValue]="r.pistoletId">{{ libellePistolet(r.pistoletId) }}</option>
-          }
-        </select>
-      </div>
-      <div class="field">
-        <label for="mode">Paiement</label>
-        <select id="mode" [(ngModel)]="venteForm.mode">
-          @for (m of modes; track m) { <option [ngValue]="m">{{ m }}</option> }
-        </select>
-      </div>
-      @if (venteForm.mode === 'CREDIT') {
+<!-- Onglet Mon poste -->
+@if (ongletActif() === 'poste') {
+  <!-- Choix ou ouverture du poste -->
+  @if (postes().length > 1 || !monPosteOuvert()) {
+    <div class="card">
+      @if (postes().length > 1) {
+        <div class="form-row">
+          <div class="field">
+            <label for="poste">Poste ouvert</label>
+            <select id="poste" [ngModel]="posteId()" (ngModelChange)="selectionner($event)">
+              <option [ngValue]="null">-- choisir --</option>
+              @for (p of postes(); track p.id) {
+                <option [ngValue]="p.id">n° {{ p.id }} - {{ p.pompiste }} (depuis {{ p.dateOuverture | date: 'HH:mm' }})</option>
+              }
+            </select>
+          </div>
+        </div>
+      }
+      @if (!monPosteOuvert()) {
+        <div class="form-row" [style.margin-top]="postes().length > 1 ? '12px' : '0'">
+          <div class="field">
+            <label for="fond">Fond de caisse (DH)</label>
+            <input id="fond" class="small" type="number" min="0" [(ngModel)]="fondCaisse" />
+          </div>
+          <button class="btn btn-primary" (click)="ouvrir()" [disabled]="enCours()">Ouvrir mon poste</button>
+        </div>
+      }
+    </div>
+  } @else if (poste(); as p) {
+    <div class="card">
+      Poste n° {{ p.id }} — ouvert le {{ p.dateOuverture | date: "dd/MM' à 'HH:mm" }} — fond de caisse {{ p.fondCaisse | number: '1.2-2' }} DH
+    </div>
+  }
+
+  @if (poste(); as p) {
+    <!-- Etape 1 : index de debut -->
+    <div class="card">
+      <h2>1. Index de début</h2>
+      @if (releves().length === 0) {
+        <p class="muted">Cochez les pistolets que vous utilisez et vérifiez l'index affiché par le compteur.</p>
+        <table>
+          <thead><tr><th>Utilisé</th><th>Pistolet</th><th class="num">Dernier index connu</th><th>Index lu sur le compteur</th></tr></thead>
+          <tbody>
+            @for (s of saisieDebut; track s.pistolet.id) {
+              <tr>
+                <td><input type="checkbox" [(ngModel)]="s.utilise" /></td>
+                <td>{{ libellePistolet(s.pistolet.id) }}</td>
+                <td class="num">{{ s.pistolet.dernierIndex | number: '1.0-3' }}</td>
+                <td><input type="number" min="0" step="0.001" [(ngModel)]="s.index" [attr.disabled]="!s.utilise ? true : null" /></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+        <div class="form-row" style="margin-top:12px">
+          <button class="btn btn-primary" (click)="enregistrerIndexDebut()" [disabled]="enCours()">Enregistrer les index de début</button>
+        </div>
+      } @else {
+        <table>
+          <thead><tr><th>Pistolet</th><th class="num">Index de début</th><th>Contrôle</th></tr></thead>
+          <tbody>
+            @for (r of releves(); track r.id) {
+              <tr [class.ligne-alerte]="r.indexDiscontinu">
+                <td>{{ libellePistolet(r.pistoletId) }}</td>
+                <td class="num">{{ r.indexDebut | number: '1.0-3' }}</td>
+                <td>
+                  @if (r.indexDiscontinu) {
+                    <span class="badge badge-danger">Discontinu (attendu {{ r.dernierIndexConnu | number: '1.0-3' }})</span>
+                  } @else {
+                    <span class="badge badge-ok">OK</span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    </div>
+
+    <!-- Etape 2 : ventes non payees en especes -->
+    <div class="card">
+      <h2>2. Ventes par carte, chèque ou crédit</h2>
+      <p class="muted">Les ventes en espèces n'ont pas besoin d'être saisies : elles sont calculées à partir des compteurs à la clôture.</p>
+      <div class="form-row">
         <div class="field">
-          <label for="client">Client</label>
-          <select id="client" [(ngModel)]="venteForm.clientId">
+          <label for="pistolet">Pistolet</label>
+          <select id="pistolet" [(ngModel)]="venteForm.pistoletId">
             <option [ngValue]="null">-- choisir --</option>
-            @for (c of clients(); track c.id) {
-              <option [ngValue]="c.id">{{ c.raisonSociale }} (disponible {{ c.disponible | number: '1.0-0' }} DH)</option>
+            @for (r of releves(); track r.id) {
+              <option [ngValue]="r.pistoletId">{{ libellePistolet(r.pistoletId) }}</option>
             }
           </select>
         </div>
-      }
-      <div class="field">
-        <label for="type">Saisie</label>
-        <select id="type" [(ngModel)]="venteForm.type">
-          <option value="montant">en dirhams</option>
-          <option value="volume">en litres</option>
-        </select>
-      </div>
-      <div class="field">
-        <label for="valeur">{{ venteForm.type === 'montant' ? 'Montant (DH)' : 'Volume (L)' }}</label>
-        <input id="valeur" class="small" type="number" min="0" step="0.01" [(ngModel)]="venteForm.valeur" />
-      </div>
-      <button class="btn btn-primary" (click)="enregistrerVente()" [disabled]="releves().length === 0">Enregistrer la vente</button>
-    </div>
-
-    <table>
-      <thead><tr><th>Heure</th><th>Pistolet</th><th>Carburant</th><th class="num">Volume</th><th class="num">Montant</th><th>Paiement</th></tr></thead>
-      <tbody>
-        @for (v of ventes(); track v.id) {
-          <tr>
-            <td>{{ v.dateVente | date: 'HH:mm' }}</td>
-            <td>P{{ v.pompeNumero }}-{{ v.pistoletNumero }}</td>
-            <td>{{ v.carburantNom }}</td>
-            <td class="num">{{ v.volume | number: '1.0-3' }} L</td>
-            <td class="num">{{ v.montantTotal | number: '1.2-2' }} DH</td>
-            <td>{{ v.modePaiement }}</td>
-          </tr>
-        } @empty {
-          <tr><td colspan="6" class="muted">Aucune vente saisie pour ce poste.</td></tr>
+        <div class="field">
+          <label for="mode">Paiement</label>
+          <select id="mode" [(ngModel)]="venteForm.mode">
+            @for (m of modes; track m) { <option [ngValue]="m">{{ m }}</option> }
+          </select>
+        </div>
+        @if (venteForm.mode === 'CREDIT') {
+          <div class="field">
+            <label for="client">Client</label>
+            <select id="client" [(ngModel)]="venteForm.clientId">
+              <option [ngValue]="null">-- choisir --</option>
+              @for (c of clients(); track c.id) {
+                <option [ngValue]="c.id">{{ c.raisonSociale }} (disponible {{ c.disponible | number: '1.0-0' }} DH)</option>
+              }
+            </select>
+          </div>
         }
-      </tbody>
-    </table>
-  </div>
+        <div class="field">
+          <label for="type">Saisie</label>
+          <select id="type" [(ngModel)]="venteForm.type">
+            <option value="montant">en dirhams</option>
+            <option value="volume">en litres</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="valeur">{{ venteForm.type === 'montant' ? 'Montant (DH)' : 'Volume (L)' }}</label>
+          <input id="valeur" class="small" type="number" min="0" step="0.01" [(ngModel)]="venteForm.valeur" />
+        </div>
+        <button class="btn btn-primary" (click)="enregistrerVente()" [disabled]="releves().length === 0 || enCours()">Enregistrer la vente</button>
+      </div>
 
-  <!-- Etape 3 : cloture -->
-  <div class="card">
-    <h2>3. Clôture du poste</h2>
-    @if (releves().length) {
       <table>
-        <thead><tr><th>Pistolet</th><th class="num">Index de début</th><th>Index de fin</th></tr></thead>
+        <thead><tr><th>Heure</th><th>Pistolet</th><th>Carburant</th><th class="num">Volume</th><th class="num">Montant</th><th>Paiement</th></tr></thead>
         <tbody>
-          @for (r of releves(); track r.id) {
+          @for (v of ventes(); track v.id) {
             <tr>
-              <td>{{ libellePistolet(r.pistoletId) }}</td>
-              <td class="num">{{ r.indexDebut | number: '1.0-3' }}</td>
-              <td><input type="number" min="0" step="0.001" [(ngModel)]="indexFin[r.pistoletId]" /></td>
+              <td>{{ v.dateVente | date: 'HH:mm' }}</td>
+              <td>P{{ v.pompeNumero }}-{{ v.pistoletNumero }}</td>
+              <td>{{ v.carburantNom }}</td>
+              <td class="num">{{ v.volume | number: '1.0-3' }} L</td>
+              <td class="num">{{ v.montantTotal | number: '1.2-2' }} DH</td>
+              <td>{{ v.modePaiement }}</td>
             </tr>
+          } @empty {
+            <tr><td colspan="6" class="muted">Aucune vente saisie pour ce poste.</td></tr>
           }
         </tbody>
       </table>
-    }
-    <div class="form-row" style="margin-top:12px">
-      <div class="field">
-        <label for="physique">Argent compté dans la caisse (DH)</label>
-        <input id="physique" type="number" min="0" step="0.01" [(ngModel)]="totalPhysique" />
-      </div>
-      <button class="btn btn-danger" (click)="cloturer()">Clôturer le poste</button>
     </div>
-    <p class="muted">Fond de caisse : {{ p.fondCaisse | number: '1.2-2' }} DH</p>
-  </div>
-}
 
-<!-- Resultat de la derniere cloture -->
-@if (cloture(); as c) {
-  <div class="card">
-    <h2>Résultat de la clôture du poste n° {{ c.posteId }} ({{ c.pompiste }})</h2>
-    <table>
-      <tbody>
-        <tr><td>Volume vendu (compteurs)</td><td class="num">{{ c.volumeCompteurs | number: '1.0-3' }} L</td></tr>
-        <tr><td>Montant des compteurs</td><td class="num">{{ c.montantCompteurs | number: '1.2-2' }} DH</td></tr>
-        <tr><td>- Carte / Chèque / Crédit</td><td class="num">{{ c.totalCarte | number: '1.2-2' }} / {{ c.totalCheque | number: '1.2-2' }} / {{ c.totalCredit | number: '1.2-2' }} DH</td></tr>
-        <tr><td>= Espèces attendues</td><td class="num">{{ c.especesAttendues | number: '1.2-2' }} DH</td></tr>
-        <tr><td>+ Fond de caisse = Total attendu</td><td class="num">{{ c.totalTheorique | number: '1.2-2' }} DH</td></tr>
-        <tr><td>Argent compté</td><td class="num">{{ c.totalPhysique | number: '1.2-2' }} DH</td></tr>
-        <tr [class.ligne-alerte]="c.ecartHorsTolerance">
-          <td><strong>Écart</strong> (toléré : {{ c.seuilEcartApplique | number: '1.2-2' }} DH)</td>
-          <td class="num" [class.negatif]="c.ecart < 0" [class.positif]="c.ecart >= 0"><strong>{{ c.ecart | number: '1.2-2' }} DH</strong></td>
-        </tr>
-        <tr><td>Index discontinus</td><td class="num">{{ c.nbIndexDiscontinus }}</td></tr>
-      </tbody>
-    </table>
-  </div>
+    <!-- Etape 3 : cloture -->
+    <div class="card">
+      <h2>3. Clôture du poste</h2>
+      @if (releves().length) {
+        <table>
+          <thead><tr><th>Pistolet</th><th class="num">Index de début</th><th>Index de fin</th></tr></thead>
+          <tbody>
+            @for (r of releves(); track r.id) {
+              <tr>
+                <td>{{ libellePistolet(r.pistoletId) }}</td>
+                <td class="num">{{ r.indexDebut | number: '1.0-3' }}</td>
+                <td><input type="number" min="0" step="0.001" [(ngModel)]="indexFin[r.pistoletId]" /></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+      <div class="form-row" style="margin-top:12px">
+        <div class="field">
+          <label for="physique">Argent compté dans la caisse (DH)</label>
+          <input id="physique" type="number" min="0" step="0.01" [(ngModel)]="totalPhysique" />
+        </div>
+        <button class="btn btn-danger" (click)="cloturer()" [disabled]="enCours()">Clôturer le poste</button>
+      </div>
+      <p class="muted">Fond de caisse : {{ p.fondCaisse | number: '1.2-2' }} DH</p>
+    </div>
+  }
+
+  <!-- Resultat de la derniere cloture -->
+  @if (cloture(); as c) {
+    <div class="card">
+      <h2>Résultat de la clôture du poste n° {{ c.posteId }} ({{ c.pompiste }})</h2>
+      <ng-container *ngTemplateOutlet="detailCloture; context: { $implicit: c }"></ng-container>
+    </div>
+  }
 }
