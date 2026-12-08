@@ -89,6 +89,7 @@ export interface Pistolet {
   pompeNumero: number;
   dernierIndex: number;
   active: boolean;
+  carburantNom: string | null;
 }
 
 export interface Poste {
@@ -130,10 +131,38 @@ export interface Vente {
   pompiste: string;
 }
 
+export interface LignePistolet {
+  pistoletLibelle: string;
+  carburant: string;
+  indexDebut: number;
+  indexFin: number;
+  volumeVendu: number;
+  prixVente: number;
+  montantAttendu: number;
+  montantCarte: number;
+  montantCheque: number;
+  montantCredit: number;
+}
+
+export interface PosteHistorique {
+  posteId: number;
+  pompiste: string;
+  dateOuverture: string;
+  dateCloture: string | null;
+  statut: 'OUVERT' | 'CLOTURE';
+  volumeVendu: number | null;
+  montantAttendu: number | null;
+  montantVerseTotal: number | null;
+  ecart: number | null;
+  ecartHorsTolerance: boolean;
+  nbIndexDiscontinus: number;
+}
+
 export interface Cloture {
   id: number;
   posteId: number;
   pompiste: string;
+  dateOuverture: string;
   dateCloture: string;
   fondCaisse: number;
   volumeCompteurs: number;
@@ -150,6 +179,10 @@ export interface Cloture {
   ecartHorsTolerance: boolean;
   nbIndexDiscontinus: number;
   releves: ReleveIndex[];
+  lignesPistolets: LignePistolet[];
+  totalVentesSaisies: number;
+  argentEncaisse: number;
+  montantVerseTotal: number;
 }
 
 export interface ParametreControle {

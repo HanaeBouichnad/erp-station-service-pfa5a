@@ -1,8 +1,8 @@
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../core/auth.service';
-import { Client, Cloture, Cuve, ModePaiement, Pistolet, Poste, ReleveIndex, Vente } from '../../core/models';
+import { Client, Cloture, Cuve, LignePistolet, ModePaiement, Pistolet, Poste, PosteHistorique, ReleveIndex, Vente } from '../../core/models';
 import { aujourdhui, messageErreur } from '../../core/utils';
 import { ClientService } from '../../services/client.service';
 import { StockService } from '../../services/stock.service';
@@ -22,7 +22,7 @@ interface SaisieIndex {
  */
 @Component({
   selector: 'app-poste',
-  imports: [FormsModule, DecimalPipe, DatePipe],
+  imports: [FormsModule, DecimalPipe, DatePipe, NgTemplateOutlet],
   templateUrl: './poste.html',
 })
 export class PostePage implements OnInit {
@@ -41,11 +41,17 @@ export class PostePage implements OnInit {
   protected readonly ventes = signal<Vente[]>([]);
   protected readonly clients = signal<Client[]>([]);
   protected readonly cloture = signal<Cloture | null>(null);
+  protected readonly historique = signal<PosteHistorique[]>([]);
+  protected readonly detailHistorique = signal<Cloture | null>(null);
+  protected readonly enCours = signal(false);
+  protected readonly ongletActif = signal<'poste' | 'historique'>('poste');
   protected readonly message = signal('');
   protected readonly avertissement = signal('');
   protected readonly erreur = signal('');
 
   protected fondCaisse = 500;
+  protected filtreDebut = aujourdhui();
+  protected filtreFin = aujourdhui();
   protected saisieDebut: SaisieIndex[] = [];
   protected readonly modes: ModePaiement[] = ['CARTE', 'CHEQUE', 'CREDIT', 'ESPECES'];
   protected venteForm = {
@@ -63,6 +69,7 @@ export class PostePage implements OnInit {
     this.stockSvc.cuves().subscribe({ next: (c) => this.cuves.set(c), error: () => this.cuves.set([]) });
     this.clientSvc.clients().subscribe({ next: (c) => this.clients.set(c.filter((x) => x.actif)), error: () => this.clients.set([]) });
     this.chargerPostes();
+    this.chargerHistorique();
   }
 
   protected carburant(cuveId: number): string {
@@ -71,7 +78,40 @@ export class PostePage implements OnInit {
 
   protected libellePistolet(pistoletId: number): string {
     const p = this.pistolets().find((x) => x.id === pistoletId);
-    return p ? `Pompe ${p.pompeNumero} - pistolet ${p.numero} (${this.carburant(p.cuveId)})` : `Pistolet ${pistoletId}`;
+    if (!p) {
+      return `Pistolet ${pistoletId}`;
+    }
+    const carburant = p.carburantNom ?? this.carburant(p.cuveId);
+    return `Pompe ${p.pompeNumero} - pistolet ${p.numero} (${carburant})`;
+  }
+
+  /** Total de la ligne "Total" du tableau par pistolet : calcul pur, partage entre le resultat de cloture et l'historique. */
+  protected totalLignes(lignes: LignePistolet[]) {
+    return {
+      volumeVendu: lignes.reduce((s, l) => s + l.volumeVendu, 0),
+      montantAttendu: lignes.reduce((s, l) => s + l.montantAttendu, 0),
+      montantCarte: lignes.reduce((s, l) => s + l.montantCarte, 0),
+      montantCheque: lignes.reduce((s, l) => s + l.montantCheque, 0),
+      montantCredit: lignes.reduce((s, l) => s + l.montantCredit, 0),
+    };
+  }
+
+  protected chargerHistorique(): void {
+    this.venteSvc.historique(this.filtreDebut, this.filtreFin).subscribe({
+      next: (h) => this.historique.set(h),
+      error: (e) => this.erreur.set(messageErreur(e)),
+    });
+  }
+
+  protected voirDetail(posteId: number): void {
+    this.venteSvc.clotureDetail(posteId).subscribe({
+      next: (c) => this.detailHistorique.set(c),
+      error: (e) => this.erreur.set(messageErreur(e)),
+    });
+  }
+
+  protected fermerDetail(): void {
+    this.detailHistorique.set(null);
   }
 
   protected chargerPostes(selection?: number): void {
@@ -133,14 +173,23 @@ export class PostePage implements OnInit {
 
   // --------------------------------------------------------------- etape 1
   protected ouvrir(): void {
+    if (!confirm(`Ouvrir un poste avec ${this.fondCaisse} DH de fond de caisse ?`)) {
+      return;
+    }
     this.reinitMessages();
     this.cloture.set(null);
+    this.enCours.set(true);
     this.venteSvc.ouvrirPoste(this.fondCaisse).subscribe({
       next: (p) => {
+        this.enCours.set(false);
         this.message.set(`Poste ouvert avec ${this.fondCaisse} DH de fond de caisse. Saisissez maintenant les index de début.`);
         this.chargerPostes(p.id);
+        this.chargerHistorique();
       },
-      error: (e) => this.erreur.set(messageErreur(e)),
+      error: (e) => {
+        this.enCours.set(false);
+        this.erreur.set(messageErreur(e));
+      },
     });
   }
 
@@ -154,8 +203,10 @@ export class PostePage implements OnInit {
       this.erreur.set('Cochez au moins un pistolet.');
       return;
     }
+    this.enCours.set(true);
     this.venteSvc.saisirIndexDebut(posteId, releves).subscribe({
       next: (r) => {
+        this.enCours.set(false);
         this.releves.set(r);
         this.indexFin = Object.fromEntries(r.map((x) => [x.pistoletId, null]));
         this.message.set('Index de début enregistrés.');
@@ -167,8 +218,12 @@ export class PostePage implements OnInit {
               '. Le gérant sera alerté.',
           );
         }
+        this.chargerHistorique();
       },
-      error: (e) => this.erreur.set(messageErreur(e)),
+      error: (e) => {
+        this.enCours.set(false);
+        this.erreur.set(messageErreur(e));
+      },
     });
   }
 
@@ -185,6 +240,7 @@ export class PostePage implements OnInit {
       this.erreur.set('Choisissez le client pour une vente à crédit.');
       return;
     }
+    this.enCours.set(true);
     this.venteSvc
       .enregistrerVente({
         pistoletId: f.pistoletId,
@@ -196,11 +252,15 @@ export class PostePage implements OnInit {
       })
       .subscribe({
         next: (v) => {
+          this.enCours.set(false);
           this.message.set(`Vente enregistrée : ${v.volume} L de ${v.carburantNom}, ${v.montantTotal} DH (${v.modePaiement}).`);
           this.venteForm.valeur = null;
-          this.chargerVentes();
+          this.ventes.update((liste) => [v, ...liste]);
         },
-        error: (e) => this.erreur.set(messageErreur(e)),
+        error: (e) => {
+          this.enCours.set(false);
+          this.erreur.set(messageErreur(e));
+        },
       });
   }
 
@@ -218,8 +278,10 @@ export class PostePage implements OnInit {
       return;
     }
     const indexFin = this.releves().map((r) => ({ pistoletId: r.pistoletId, index: this.indexFin[r.pistoletId] as number }));
+    this.enCours.set(true);
     this.venteSvc.cloturer(posteId, this.totalPhysique, indexFin).subscribe({
       next: (c) => {
+        this.enCours.set(false);
         this.cloture.set(c);
         this.totalPhysique = null;
         if (c.ecartHorsTolerance) {
@@ -229,8 +291,12 @@ export class PostePage implements OnInit {
         }
         this.chargerPistolets();
         this.chargerPostes();
+        this.chargerHistorique();
       },
-      error: (e) => this.erreur.set(messageErreur(e)),
+      error: (e) => {
+        this.enCours.set(false);
+        this.erreur.set(messageErreur(e));
+      },
     });
   }
 }

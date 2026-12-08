@@ -72,6 +72,7 @@ input.small { width: 110px; }
 .badge-warn { background: #fff4e0; color: var(--orange); }
 .badge-danger { background: #fdecea; color: var(--rouge); }
 .muted { color: var(--gris); }
+.formule { font-size: 11px; color: var(--gris); margin-left: 6px; }
 .positif { color: var(--vert); }
 .negatif { color: var(--rouge); font-weight: 600; }
 
