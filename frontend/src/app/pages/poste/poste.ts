@@ -1,9 +1,11 @@
 import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { Client, Cloture, Cuve, LignePistolet, ModePaiement, Pistolet, Poste, PosteHistorique, ReleveIndex, Vente } from '../../core/models';
 import { aujourdhui, messageErreur } from '../../core/utils';
+import { Icon } from '../../shared/icon/icon';
 import { ClientService } from '../../services/client.service';
 import { StockService } from '../../services/stock.service';
 import { VenteService } from '../../services/vente.service';
@@ -22,11 +24,12 @@ interface SaisieIndex {
  */
 @Component({
   selector: 'app-poste',
-  imports: [FormsModule, DecimalPipe, DatePipe, NgTemplateOutlet],
+  imports: [FormsModule, DecimalPipe, DatePipe, NgTemplateOutlet, Icon],
   templateUrl: './poste.html',
 })
 export class PostePage implements OnInit {
   protected readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
   private readonly venteSvc = inject(VenteService);
   private readonly clientSvc = inject(ClientService);
   private readonly stockSvc = inject(StockService);
@@ -44,7 +47,7 @@ export class PostePage implements OnInit {
   protected readonly historique = signal<PosteHistorique[]>([]);
   protected readonly detailHistorique = signal<Cloture | null>(null);
   protected readonly enCours = signal(false);
-  protected readonly ongletActif = signal<'poste' | 'historique'>('poste');
+  protected readonly ongletActif = signal<'poste' | 'historique'>(this.router.url.startsWith('/poste/historique') ? 'historique' : 'poste');
   protected readonly message = signal('');
   protected readonly avertissement = signal('');
   protected readonly erreur = signal('');

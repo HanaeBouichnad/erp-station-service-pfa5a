@@ -6,6 +6,7 @@ import ma.emsi.station.vente.dtos.CaJournalierDTO;
 import ma.emsi.station.vente.dtos.ResumeCarburantDTO;
 import ma.emsi.station.vente.dtos.VenteDTO;
 import ma.emsi.station.vente.dtos.VenteRequest;
+import ma.emsi.station.vente.exceptions.BusinessException;
 import ma.emsi.station.vente.services.VenteService;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
@@ -26,6 +27,9 @@ public class VenteController {
     public VenteDTO enregistrer(@Valid @RequestBody VenteRequest request,
             @RequestHeader(value = "X-User", required = false) String utilisateur,
             @RequestHeader(value = "X-Role", required = false) String role) {
+        if (!"POMPISTE".equals(role)) {
+            throw BusinessException.forbidden("Seul le pompiste peut effectuer cette action");
+        }
         boolean tousLesPostes = "GERANT".equals(role) || "ADMIN".equals(role);
         return venteService.enregistrer(request, utilisateur, tousLesPostes);
     }

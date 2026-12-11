@@ -3,6 +3,7 @@ package ma.emsi.station.vente.controllers;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import ma.emsi.station.vente.dtos.*;
+import ma.emsi.station.vente.exceptions.BusinessException;
 import ma.emsi.station.vente.services.PosteService;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
@@ -18,11 +19,13 @@ public class PosteController {
 
     private final PosteService posteService;
 
-    /** X-User est ajoute par la Gateway a partir du JWT. */
+    /** X-User est ajoute par la Gateway a partir du JWT. Seul le pompiste peut ouvrir un poste. */
     @PostMapping("/postes/ouvrir")
     @ResponseStatus(HttpStatus.CREATED)
     public PosteDTO ouvrir(@Valid @RequestBody OuverturePosteRequest request,
-                           @RequestHeader(value = "X-User", required = false) String utilisateur) {
+                           @RequestHeader(value = "X-User", required = false) String utilisateur,
+                           @RequestHeader(value = "X-Role", required = false) String role) {
+        exigerPompiste(role);
         return posteService.ouvrir(request, utilisateur);
     }
 
@@ -31,6 +34,7 @@ public class PosteController {
     public List<ReleveIndexDTO> indexDebut(@PathVariable Long id, @Valid @RequestBody ReleveIndexRequest request,
             @RequestHeader(value = "X-User", required = false) String utilisateur,
             @RequestHeader(value = "X-Role", required = false) String role) {
+        exigerPompiste(role);
         return posteService.saisirIndexDebut(id, request, utilisateur, voitTousLesPostes(role));
     }
 
@@ -51,6 +55,7 @@ public class PosteController {
     public ClotureDTO cloturer(@PathVariable Long id, @Valid @RequestBody ClotureRequest request,
             @RequestHeader(value = "X-User", required = false) String utilisateur,
             @RequestHeader(value = "X-Role", required = false) String role) {
+        exigerPompiste(role);
         return posteService.cloturer(id, request, utilisateur, voitTousLesPostes(role));
     }
 
@@ -75,6 +80,12 @@ public class PosteController {
 
     private boolean voitTousLesPostes(String role) {
         return "GERANT".equals(role) || "ADMIN".equals(role);
+    }
+
+    private void exigerPompiste(String role) {
+        if (!"POMPISTE".equals(role)) {
+            throw BusinessException.forbidden("Seul le pompiste peut effectuer cette action");
+        }
     }
 
     @GetMapping("/clotures")

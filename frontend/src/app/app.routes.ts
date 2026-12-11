@@ -10,6 +10,7 @@ import { DashboardPage } from './pages/dashboard/dashboard';
 import { LoginPage } from './pages/login/login';
 import { ParametragePage } from './pages/parametrage/parametrage';
 import { PostePage } from './pages/poste/poste';
+import { ProfilPage } from './pages/profil/profil';
 import { StatistiquesPage } from './pages/statistiques/statistiques';
 import { UtilisateursPage } from './pages/utilisateurs/utilisateurs';
 
@@ -22,13 +23,15 @@ export const routes: Routes = [
     canActivate: [authGuard],
     children: [
       { path: 'dashboard', component: DashboardPage, canActivate: [roleGuard], data: { roles: ['GERANT', 'COMPTABLE'] } },
-      { path: 'poste', component: PostePage, canActivate: [roleGuard], data: { roles: ['GERANT', 'POMPISTE'] } },
+      { path: 'poste', component: PostePage, canActivate: [roleGuard], data: { roles: ['POMPISTE'], repli: '/poste/historique' } },
+      { path: 'poste/historique', component: PostePage, canActivate: [roleGuard], data: { roles: ['GERANT', 'POMPISTE'] } },
       { path: 'cuves', component: CuvesPage, canActivate: [roleGuard], data: { roles: ['GERANT'] } },
       { path: 'achats', component: AchatsPage, canActivate: [roleGuard], data: { roles: ['GERANT', 'COMPTABLE'] } },
       { path: 'clients', component: ClientsPage, canActivate: [roleGuard], data: { roles: ['GERANT', 'COMPTABLE'] } },
       { path: 'statistiques', component: StatistiquesPage, canActivate: [roleGuard], data: { roles: ['GERANT', 'COMPTABLE'] } },
       { path: 'parametrage', component: ParametragePage, canActivate: [roleGuard], data: { roles: ['GERANT', 'COMPTABLE'] } },
       { path: 'utilisateurs', component: UtilisateursPage, canActivate: [roleGuard], data: { roles: [] } },
+      { path: 'profil', component: ProfilPage, canActivate: [roleGuard], data: { roles: ['ADMIN', 'GERANT', 'POMPISTE', 'COMPTABLE'] } },
       { path: '', pathMatch: 'full', redirectTo: () => inject(AuthService).pageAccueil() },
     ],
   },

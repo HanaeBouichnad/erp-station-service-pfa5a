@@ -7,6 +7,7 @@ import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -30,6 +31,11 @@ public class GlobalExceptionHandler {
     @ExceptionHandler({OptimisticLockException.class, ObjectOptimisticLockingFailureException.class})
     public ResponseEntity<ApiError> handleConcurrency(Exception ex) {
         return build(HttpStatus.CONFLICT, "Modification concurrente detectee, veuillez reessayer", List.of());
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ApiError> handleTailleFichier(MaxUploadSizeExceededException ex) {
+        return build(HttpStatus.BAD_REQUEST, "Fichier trop volumineux (2 Mo maximum).", List.of());
     }
 
     private ResponseEntity<ApiError> build(HttpStatus status, String message, List<String> details) {

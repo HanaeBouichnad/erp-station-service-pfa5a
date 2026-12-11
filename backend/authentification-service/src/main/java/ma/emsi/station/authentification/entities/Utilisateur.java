@@ -29,4 +29,10 @@ public class Utilisateur {
 
     @Builder.Default
     private boolean actif = true;
+
+    /** Photo de profil stockee en base (bytea) pour fonctionner sans disque partage (Docker). */
+    private byte[] photo;
+
+    @Column(name = "photo_type")
+    private String photoType;
 }

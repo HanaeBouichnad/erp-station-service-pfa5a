@@ -1,8 +1,6 @@
-<h1>Poste pompiste</h1>
-
-<div class="form-row" style="margin-bottom:16px">
-  <button class="btn" [class.btn-primary]="ongletActif() === 'poste'" [class.btn-light]="ongletActif() !== 'poste'" (click)="ongletActif.set('poste')">Mon poste</button>
-  <button class="btn" [class.btn-primary]="ongletActif() === 'historique'" [class.btn-light]="ongletActif() !== 'historique'" (click)="ongletActif.set('historique')">Historique</button>
+<div class="page-header">
+  <div class="page-header-icon"><app-icon name="fuel" [size]="22" /></div>
+  <h1>{{ auth.aRole('POMPISTE') ? 'Poste pompiste' : 'Historique des postes' }}</h1>
 </div>
 
 @if (message()) { <div class="msg msg-ok">{{ message() }}</div> }
@@ -11,73 +9,88 @@
 
 <!-- Detail partage entre "resultat de la cloture" et "voir le detail" de l'historique -->
 <ng-template #detailCloture let-c>
-  <table>
-    <thead>
-      <tr>
-        <th rowspan="2">Pistolet</th><th rowspan="2">Carburant</th>
-        <th rowspan="2" class="num">Index début</th><th rowspan="2" class="num">Index fin</th>
-        <th rowspan="2" class="num">Volume vendu (L)</th><th rowspan="2" class="num">Prix (DH/L)</th>
-        <th rowspan="2" class="num">Montant attendu</th><th colspan="3" class="num">Montant versé</th>
-      </tr>
-      <tr>
-        <th class="num">Carte</th><th class="num">Chèque</th><th class="num">Crédit</th>
-      </tr>
-    </thead>
-    <tbody>
-      @for (l of c.lignesPistolets; track l.pistoletLibelle) {
+  <div class="info-ligne">
+    <span class="info-item"><app-icon name="wallet" [size]="16" /> Fond de caisse : <strong>{{ c.fondCaisse | number: '1.2-2' }} DH</strong></span>
+    <span class="info-sep"></span>
+    <span class="info-item"><app-icon name="banknote" [size]="16" /> Espèces dans la caisse : <strong>{{ c.totalPhysique | number: '1.2-2' }} DH</strong></span>
+    <span class="info-sep"></span>
+    <span class="info-item"><app-icon name="shield-check" [size]="16" /> Écart de caisse toléré : <strong>{{ c.seuilEcartApplique | number: '1.2-2' }} DH</strong></span>
+  </div>
+  <div class="table-scroll">
+    <table>
+      <thead>
         <tr>
-          <td>{{ l.pistoletLibelle }}</td>
-          <td>{{ l.carburant }}</td>
-          <td class="num">{{ l.indexDebut | number: '1.0-3' }}</td>
-          <td class="num">{{ l.indexFin | number: '1.0-3' }}</td>
-          <td class="num">{{ l.volumeVendu | number: '1.0-3' }}</td>
-          <td class="num">{{ l.prixVente | number: '1.2-2' }}</td>
-          <td class="num">{{ l.montantAttendu | number: '1.2-2' }}</td>
-          <td class="num">{{ l.montantCarte | number: '1.2-2' }}</td>
-          <td class="num">{{ l.montantCheque | number: '1.2-2' }}</td>
-          <td class="num">{{ l.montantCredit | number: '1.2-2' }}</td>
+          <th rowspan="2">Pistolet</th><th rowspan="2">Carburant</th>
+          <th rowspan="2" class="num">Index début</th><th rowspan="2" class="num">Index fin</th>
+          <th rowspan="2" class="num">Volume vendu (L)</th><th rowspan="2" class="num">Prix (DH/L)</th>
+          <th rowspan="2" class="num">Montant attendu</th><th colspan="3" class="num">Montant versé (hors espèces)</th>
         </tr>
-      }
-    </tbody>
-    <tfoot>
-      <tr>
-        <td><strong>Total</strong></td><td></td><td></td><td></td>
-        <td class="num"><strong>{{ totalLignes(c.lignesPistolets).volumeVendu | number: '1.0-3' }}</strong></td>
-        <td></td>
-        <td class="num"><strong>{{ totalLignes(c.lignesPistolets).montantAttendu | number: '1.2-2' }}</strong></td>
-        <td class="num"><strong>{{ totalLignes(c.lignesPistolets).montantCarte | number: '1.2-2' }}</strong></td>
-        <td class="num"><strong>{{ totalLignes(c.lignesPistolets).montantCheque | number: '1.2-2' }}</strong></td>
-        <td class="num"><strong>{{ totalLignes(c.lignesPistolets).montantCredit | number: '1.2-2' }}</strong></td>
-      </tr>
-    </tfoot>
-  </table>
+        <tr>
+          <th class="num">Carte</th><th class="num">Chèque</th><th class="num">Crédit</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (l of c.lignesPistolets; track l.pistoletLibelle) {
+          <tr>
+            <td>{{ l.pistoletLibelle }}</td>
+            <td>{{ l.carburant }}</td>
+            <td class="num">{{ l.indexDebut | number: '1.0-3' }}</td>
+            <td class="num">{{ l.indexFin | number: '1.0-3' }}</td>
+            <td class="num">{{ l.volumeVendu | number: '1.0-3' }}</td>
+            <td class="num">{{ l.prixVente | number: '1.2-2' }}</td>
+            <td class="num">{{ l.montantAttendu | number: '1.2-2' }}</td>
+            <td class="num">{{ l.montantCarte | number: '1.2-2' }}</td>
+            <td class="num">{{ l.montantCheque | number: '1.2-2' }}</td>
+            <td class="num">{{ l.montantCredit | number: '1.2-2' }}</td>
+          </tr>
+        }
+      </tbody>
+      <tfoot>
+        <tr>
+          <td><strong>Total</strong></td><td></td><td></td><td></td>
+          <td class="num"><strong>{{ totalLignes(c.lignesPistolets).volumeVendu | number: '1.0-3' }}</strong></td>
+          <td></td>
+          <td class="num"><strong>{{ totalLignes(c.lignesPistolets).montantAttendu | number: '1.2-2' }}</strong></td>
+          <td class="num"><strong>{{ totalLignes(c.lignesPistolets).montantCarte | number: '1.2-2' }}</strong></td>
+          <td class="num"><strong>{{ totalLignes(c.lignesPistolets).montantCheque | number: '1.2-2' }}</strong></td>
+          <td class="num"><strong>{{ totalLignes(c.lignesPistolets).montantCredit | number: '1.2-2' }}</strong></td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
 
-  <table style="margin-top:12px">
+  <table class="recap-table" style="margin-top:16px">
     <tbody>
       <tr>
-        <td>Montant versé total<span class="formule">= carte + chèque + crédit + espèces encaissées</span></td>
-        <td class="num">{{ c.montantVerseTotal | number: '1.2-2' }} DH</td>
-      </tr>
-      <tr>
-        <td>Montant attendu total<span class="formule">= Σ (volume vendu × prix de vente)</span></td>
+        <td><span class="recap-label"><app-icon name="sigma" [size]="16" class="recap-icon" />Montant attendu total<span class="formule">= Σ (volume vendu × prix de vente)</span></span></td>
         <td class="num">{{ c.montantCompteurs | number: '1.2-2' }} DH</td>
       </tr>
       <tr>
-        <td>Argent compté<span class="formule">= espèces encaissées + fond de caisse {{ c.fondCaisse | number: '1.2-2' }} DH</span></td>
-        <td class="num">{{ c.totalPhysique | number: '1.2-2' }} DH</td>
+        <td><span class="recap-label"><app-icon name="credit-card" [size]="16" class="recap-icon" />Montant versé total<span class="formule">= carte + chèque + crédit + argent encaissé</span></span></td>
+        <td class="num">{{ c.montantVerseTotal | number: '1.2-2' }} DH</td>
       </tr>
       <tr>
-        <td>Argent encaissé<span class="formule">= argent compté - fond de caisse</span></td>
+        <td><span class="recap-label"><app-icon name="coins" [size]="16" class="recap-icon" />Argent encaissé<span class="formule">= espèces dans la caisse - fond de caisse</span></span></td>
         <td class="num">{{ c.argentEncaisse | number: '1.2-2' }} DH</td>
       </tr>
-      <tr [class.ligne-alerte]="c.ecartHorsTolerance">
+      <tr
+        [class.ecart-ok]="c.ecart === 0"
+        [class.ecart-attention]="c.ecart !== 0 && !c.ecartHorsTolerance"
+        [class.ecart-alerte]="c.ecartHorsTolerance"
+      >
         <td>
-          <strong>Écart de caisse</strong>
-          <span class="formule">= montant versé total - montant attendu total (toléré : {{ c.seuilEcartApplique | number: '1.2-2' }} DH)</span>
+          <span class="recap-label">
+            <app-icon [name]="c.ecart === 0 ? 'check-circle' : (c.ecartHorsTolerance ? 'alert-circle' : 'alert-triangle')" [size]="16" class="recap-icon" />
+            <strong>Écart de caisse</strong>
+            <span class="formule">= montant versé total - montant attendu total</span>
+          </span>
         </td>
-        <td class="num" [class.negatif]="c.ecartHorsTolerance" [class.positif]="!c.ecartHorsTolerance"><strong>{{ c.ecart | number: '1.2-2' }} DH</strong></td>
+        <td class="num"><strong>{{ c.ecart | number: '1.2-2' }} DH</strong></td>
       </tr>
-      <tr><td>Index discontinus</td><td class="num">{{ c.nbIndexDiscontinus }}</td></tr>
+      <tr>
+        <td><span class="recap-label"><app-icon name="info-circle" [size]="16" class="recap-icon" />Index discontinus</span></td>
+        <td class="num">{{ c.nbIndexDiscontinus }}</td>
+      </tr>
     </tbody>
   </table>
 </ng-template>
@@ -85,9 +98,9 @@
 <!-- Onglet Historique -->
 @if (ongletActif() === 'historique') {
   @if (detailHistorique(); as c) {
-    <div class="card">
-      <button class="btn btn-light" (click)="fermerDetail()">← Retour à l'historique</button>
-      <h2 style="margin-top:12px">Détail du poste n° {{ c.posteId }} ({{ c.pompiste }})</h2>
+    <div class="card card-accent">
+      <button class="btn btn-light btn-icon" (click)="fermerDetail()"><app-icon name="arrow-left" [size]="16" /> Retour à l'historique</button>
+      <h2 class="titre-avec-icone" style="margin-top:14px"><app-icon name="calendar" [size]="18" /> Détail du poste n° {{ c.posteId }} ({{ c.pompiste }})</h2>
       <p class="muted">
         Ouvert le {{ c.dateOuverture | date: 'dd/MM/yyyy HH:mm' }} — Clôturé le {{ c.dateCloture | date: 'dd/MM/yyyy HH:mm' }}
       </p>
@@ -102,39 +115,46 @@
         <button class="btn btn-primary" (click)="chargerHistorique()">Afficher</button>
       </div>
 
-      <table>
-        <thead>
-          <tr>
-            <th>N° poste</th><th>Pompiste</th><th>Ouverture</th><th>Clôture</th>
-            <th class="num">Volume vendu</th><th class="num">Montant attendu</th>
-            <th class="num">Montant versé</th><th class="num">Écart</th>
-            <th class="num">Index discontinus</th><th>Statut</th><th></th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (h of historique(); track h.posteId) {
-            <tr [class.ligne-alerte]="h.ecartHorsTolerance">
-              <td>{{ h.posteId }}</td>
-              <td>{{ h.pompiste }}</td>
-              <td>{{ h.dateOuverture | date: 'dd/MM HH:mm' }}</td>
-              <td>{{ h.dateCloture ? (h.dateCloture | date: 'dd/MM HH:mm') : '-' }}</td>
-              <td class="num">{{ h.volumeVendu !== null ? (h.volumeVendu | number: '1.0-3') + ' L' : '-' }}</td>
-              <td class="num">{{ h.montantAttendu !== null ? (h.montantAttendu | number: '1.2-2') + ' DH' : '-' }}</td>
-              <td class="num">{{ h.montantVerseTotal !== null ? (h.montantVerseTotal | number: '1.2-2') + ' DH' : '-' }}</td>
-              <td class="num" [class.negatif]="(h.ecart ?? 0) < 0">{{ h.ecart !== null ? (h.ecart | number: '1.2-2') + ' DH' : '-' }}</td>
-              <td class="num">{{ h.nbIndexDiscontinus }}</td>
-              <td><span class="badge" [class.badge-ok]="h.statut === 'OUVERT'">{{ h.statut }}</span></td>
-              <td>
-                @if (h.statut === 'CLOTURE') {
-                  <button class="btn btn-light" (click)="voirDetail(h.posteId)">Voir le détail</button>
-                }
-              </td>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>N° poste</th><th>Pompiste</th><th>Ouverture</th><th>Clôture</th>
+              <th class="num">Volume vendu</th><th class="num">Montant attendu</th>
+              <th class="num">Montant versé</th><th class="num">Écart</th>
+              <th class="num">Index discontinus</th><th>Statut</th><th></th>
             </tr>
-          } @empty {
-            <tr><td colspan="11" class="muted">Aucun poste sur cette période.</td></tr>
-          }
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            @for (h of historique(); track h.posteId) {
+              <tr [class.ligne-alerte]="h.ecartHorsTolerance" [class.ligne-attention]="h.ecart !== null && h.ecart !== 0 && !h.ecartHorsTolerance">
+                <td>{{ h.posteId }}</td>
+                <td>{{ h.pompiste }}</td>
+                <td>{{ h.dateOuverture | date: 'dd/MM HH:mm' }}</td>
+                <td>{{ h.dateCloture ? (h.dateCloture | date: 'dd/MM HH:mm') : '-' }}</td>
+                <td class="num">{{ h.volumeVendu !== null ? (h.volumeVendu | number: '1.0-3') + ' L' : '-' }}</td>
+                <td class="num">{{ h.montantAttendu !== null ? (h.montantAttendu | number: '1.2-2') + ' DH' : '-' }}</td>
+                <td class="num">{{ h.montantVerseTotal !== null ? (h.montantVerseTotal | number: '1.2-2') + ' DH' : '-' }}</td>
+                <td
+                  class="num"
+                  [class.positif]="h.ecart === 0"
+                  [class.texte-attention]="h.ecart !== null && h.ecart !== 0 && !h.ecartHorsTolerance"
+                  [class.negatif]="h.ecartHorsTolerance"
+                >{{ h.ecart !== null ? (h.ecart | number: '1.2-2') + ' DH' : '-' }}</td>
+                <td class="num">{{ h.nbIndexDiscontinus }}</td>
+                <td><span class="badge" [class.badge-ok]="h.statut === 'OUVERT'">{{ h.statut }}</span></td>
+                <td>
+                  @if (h.statut === 'CLOTURE') {
+                    <button class="btn btn-light" (click)="voirDetail(h.posteId)">Voir le détail</button>
+                  }
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="11" class="muted">Aucun poste sur cette période.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
     </div>
   }
 }
@@ -311,8 +331,8 @@
 
   <!-- Resultat de la derniere cloture -->
   @if (cloture(); as c) {
-    <div class="card">
-      <h2>Résultat de la clôture du poste n° {{ c.posteId }} ({{ c.pompiste }})</h2>
+    <div class="card card-accent">
+      <h2 class="titre-avec-icone"><app-icon name="calendar" [size]="18" /> Résultat de la clôture du poste n° {{ c.posteId }} ({{ c.pompiste }})</h2>
       <ng-container *ngTemplateOutlet="detailCloture; context: { $implicit: c }"></ng-container>
     </div>
   }

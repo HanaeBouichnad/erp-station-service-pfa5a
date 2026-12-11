@@ -1,0 +1,43 @@
+<h1>Mon profil</h1>
+@if (message()) { <div class="msg msg-ok">{{ message() }}</div> }
+@if (erreur()) { <div class="msg msg-err">{{ erreur() }}</div> }
+
+@if (utilisateurSvc.profil(); as p) {
+  <div class="card">
+    <div class="form-row" style="align-items:center">
+      @if (apercu(); as url) {
+        <img [src]="url" class="avatar avatar-grande" alt="Aperçu de la nouvelle photo" />
+      } @else if (utilisateurSvc.photoUrl(); as url) {
+        <img [src]="url" class="avatar avatar-grande" alt="Photo de profil" />
+      } @else {
+        <div class="avatar avatar-grande avatar-initiales">{{ initiales() }}</div>
+      }
+      <div>
+        <input #fichier type="file" accept="image/jpeg,image/png" hidden (change)="choisirFichier($event)" />
+        <div class="form-row" style="margin-bottom:0">
+          @if (apercu()) {
+            <button class="btn btn-primary" (click)="confirmerEnvoi()" [disabled]="enCours()">Confirmer l'envoi</button>
+            <button class="btn btn-light" (click)="annulerApercu()" [disabled]="enCours()">Annuler</button>
+          } @else {
+            <button class="btn btn-light" (click)="fichier.click()">Changer la photo</button>
+          }
+        </div>
+        <p class="muted" style="margin:6px 0 0">JPG ou PNG, 2 Mo maximum.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <table>
+      <tbody>
+        <tr><td>Identifiant</td><td>{{ p.username }}</td></tr>
+        <tr><td>Nom complet</td><td>{{ p.nomComplet || '-' }}</td></tr>
+        <tr><td>Rôle</td><td><span class="badge badge-ok">{{ p.role }}</span></td></tr>
+        <tr>
+          <td>Statut</td>
+          <td><span class="badge" [class.badge-ok]="p.actif" [class.badge-danger]="!p.actif">{{ p.actif ? 'Actif' : 'Inactif' }}</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+}

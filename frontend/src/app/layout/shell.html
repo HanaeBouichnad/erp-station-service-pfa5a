@@ -6,13 +6,28 @@
     </div>
     <nav>
       @for (e of menu(); track e.lien) {
-        <a [routerLink]="e.lien" routerLinkActive="active">{{ e.libelle }}</a>
+        <a [routerLink]="e.lien" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">
+          <app-icon [name]="e.icon" [size]="18" />
+          {{ e.libelle }}
+        </a>
       }
     </nav>
     <div class="user">
-      <div class="user-name">{{ auth.nomAffiche() }}</div>
-      <div class="user-role">{{ auth.role() }}</div>
-      <button class="btn btn-light" (click)="auth.logout()">Se déconnecter</button>
+      <a routerLink="/profil" class="user-profil">
+        @if (utilisateurSvc.photoUrl(); as url) {
+          <img [src]="url" class="avatar" alt="Photo de profil" />
+        } @else {
+          <div class="avatar avatar-initiales">{{ initiales() }}</div>
+        }
+        <div>
+          <div class="user-name">{{ auth.nomAffiche() }}</div>
+          <div class="user-role">{{ auth.role() }}</div>
+        </div>
+      </a>
+      <button class="btn btn-light btn-icon" (click)="auth.logout()">
+        <app-icon name="logout" [size]="16" />
+        Se déconnecter
+      </button>
     </div>
   </aside>
   <main class="content">

@@ -9,9 +9,16 @@ export const authGuard: CanActivateFn = () => {
   return auth.connecte() ? true : inject(Router).parseUrl('/login');
 };
 
-/** Bloque une page si le role de l'utilisateur n'est pas dans data.roles (ADMIN passe toujours). */
+/**
+ * Bloque une page si le role de l'utilisateur n'est pas dans data.roles (ADMIN passe toujours).
+ * Redirige vers data.repli si fourni, sinon vers la page d'accueil habituelle du role.
+ */
 export const roleGuard: CanActivateFn = (route) => {
   const auth = inject(AuthService);
   const roles = (route.data['roles'] as Role[] | undefined) ?? [];
-  return auth.aRole(...roles) ? true : inject(Router).parseUrl(auth.pageAccueil());
+  if (auth.aRole(...roles)) {
+    return true;
+  }
+  const repli = (route.data['repli'] as string | undefined) ?? auth.pageAccueil();
+  return inject(Router).parseUrl(repli);
 };
