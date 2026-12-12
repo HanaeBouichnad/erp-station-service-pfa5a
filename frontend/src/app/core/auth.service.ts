@@ -58,7 +58,7 @@ export class AuthService {
 
   aRole(...roles: Role[]): boolean {
     const r = this.role();
-    return r !== null && (r === 'ADMIN' || roles.includes(r));
+    return r !== null && roles.includes(r);
   }
 
   /** Page d'arrivee apres connexion : le pompiste va directement a son poste. */

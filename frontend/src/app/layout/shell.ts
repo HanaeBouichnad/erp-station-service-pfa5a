@@ -23,15 +23,15 @@ export class Shell implements OnInit {
   protected readonly utilisateurSvc = inject(UtilisateurService);
 
   private readonly entrees: Entree[] = [
-    { lien: '/dashboard', libelle: 'Tableau de bord', roles: ['GERANT', 'COMPTABLE'], icon: 'home' },
+    { lien: '/dashboard', libelle: 'Tableau de bord', roles: ['GERANT', 'COMPTABLE', 'ADMIN'], icon: 'home' },
     { lien: '/poste', libelle: 'Mon poste', roles: ['POMPISTE'], icon: 'fuel' },
-    { lien: '/poste/historique', libelle: 'Historique des postes', roles: ['GERANT', 'POMPISTE'], icon: 'history' },
+    { lien: '/poste/historique', libelle: 'Historique des postes', roles: ['GERANT', 'POMPISTE', 'ADMIN'], icon: 'history' },
     { lien: '/cuves', libelle: 'Cuves et jaugeages', roles: ['GERANT'], icon: 'tank' },
     { lien: '/achats', libelle: 'Achats', roles: ['GERANT', 'COMPTABLE'], icon: 'truck' },
-    { lien: '/clients', libelle: 'Clients et factures', roles: ['GERANT', 'COMPTABLE'], icon: 'users' },
-    { lien: '/statistiques', libelle: 'Statistiques des pertes', roles: ['GERANT', 'COMPTABLE'], icon: 'trend-down' },
+    { lien: '/clients', libelle: 'Clients et factures', roles: ['COMPTABLE'], icon: 'users' },
+    { lien: '/statistiques', libelle: 'Statistiques des pertes', roles: ['GERANT', 'COMPTABLE', 'ADMIN'], icon: 'trend-down' },
     { lien: '/parametrage', libelle: 'Paramétrage', roles: ['GERANT', 'COMPTABLE'], icon: 'settings' },
-    { lien: '/utilisateurs', libelle: 'Utilisateurs', roles: [], icon: 'user-group' },
+    { lien: '/utilisateurs', libelle: 'Utilisateurs', roles: ['ADMIN'], icon: 'user-group' },
   ];
 
   protected readonly menu = computed(() => this.entrees.filter((e) => this.auth.aRole(...e.roles)));

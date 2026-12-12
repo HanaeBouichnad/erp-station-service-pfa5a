@@ -8,8 +8,8 @@ import java.util.Set;
 
 /**
  * Matrice d'autorisation par role (RBAC) appliquee par la Gateway.
- * La premiere regle qui correspond (chemin + methode) s'applique. ADMIN a tous les droits.
- * Un chemin sans regle est refuse (sauf pour ADMIN).
+ * La premiere regle qui correspond (chemin + methode) s'applique.
+ * Un chemin sans regle est refuse.
  */
 public final class AccessRules {
 
@@ -18,7 +18,9 @@ public final class AccessRules {
     private static final String POMPISTE = "POMPISTE";
     private static final String GERANT = "GERANT";
     private static final String COMPTABLE = "COMPTABLE";
+    private static final String ADMIN = "ADMIN";
     private static final Set<String> TOUS = Set.of(POMPISTE, GERANT, COMPTABLE);
+    private static final Set<String> TOUS_AVEC_ADMIN = Set.of(POMPISTE, GERANT, COMPTABLE, ADMIN);
 
     private static final Set<String> PUBLIC_PATHS = Set.of("/api/auth/login", "/actuator/health");
 
@@ -31,11 +33,14 @@ public final class AccessRules {
 
     private static final List<Rule> RULES = List.of(
             // Authentification : chaque utilisateur connecte peut voir son profil et changer son mot de passe
-            new Rule("/api/auth/**", null, TOUS),
-            // /api/utilisateurs/** : aucune regle -> ADMIN uniquement
+            new Rule("/api/auth/**", null, TOUS_AVEC_ADMIN),
+            // Gestion des comptes et des roles : reservee a l'ADMIN
+            new Rule("/api/utilisateurs/**", null, Set.of(ADMIN)),
             // Ventes & Caisse
             new Rule("/api/ventes/**", HttpMethod.POST, Set.of(POMPISTE, GERANT)),
             new Rule("/api/ventes/**", HttpMethod.GET, TOUS),
+            // Postes : lecture (historique) ouverte en plus a l'ADMIN, ecriture reservee au pompiste/gerant
+            new Rule("/api/postes/**", HttpMethod.GET, Set.of(POMPISTE, GERANT, ADMIN)),
             new Rule("/api/postes/**", null, Set.of(POMPISTE, GERANT)),
             new Rule("/api/clotures/**", null, Set.of(POMPISTE, GERANT)),
             new Rule("/api/pompes/**", HttpMethod.GET, Set.of(POMPISTE, GERANT)),
@@ -61,8 +66,8 @@ public final class AccessRules {
             new Rule("/api/parametres/**", HttpMethod.GET, Set.of(GERANT, COMPTABLE)),
             new Rule("/api/parametres/financiers/**", null, Set.of(COMPTABLE)),
             new Rule("/api/parametres/controle/**", null, Set.of(GERANT)),
-            // Statistiques & Pilotage
-            new Rule("/api/statistiques/**", HttpMethod.GET, Set.of(GERANT, COMPTABLE))
+            // Statistiques & Pilotage (lecture seule pour l'ADMIN)
+            new Rule("/api/statistiques/**", HttpMethod.GET, Set.of(GERANT, COMPTABLE, ADMIN))
     );
 
     private AccessRules() {
@@ -77,9 +82,6 @@ public final class AccessRules {
     }
 
     public static boolean isAllowed(String role, HttpMethod method, String path) {
-        if ("ADMIN".equals(role)) {
-            return true;
-        }
         return RULES.stream()
                 .filter(r -> r.matches(method, path))
                 .findFirst()

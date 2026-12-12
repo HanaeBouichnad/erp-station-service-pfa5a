@@ -68,10 +68,12 @@ export class PostePage implements OnInit {
   protected totalPhysique: number | null = null;
 
   ngOnInit(): void {
-    this.chargerPistolets();
-    this.stockSvc.cuves().subscribe({ next: (c) => this.cuves.set(c), error: () => this.cuves.set([]) });
-    this.clientSvc.clients().subscribe({ next: (c) => this.clients.set(c.filter((x) => x.actif)), error: () => this.clients.set([]) });
-    this.chargerPostes();
+    if (this.auth.aRole('POMPISTE')) {
+      this.chargerPistolets();
+      this.stockSvc.cuves().subscribe({ next: (c) => this.cuves.set(c), error: () => this.cuves.set([]) });
+      this.clientSvc.clients().subscribe({ next: (c) => this.clients.set(c.filter((x) => x.actif)), error: () => this.clients.set([]) });
+      this.chargerPostes();
+    }
     this.chargerHistorique();
   }
 

@@ -10,7 +10,7 @@ export const authGuard: CanActivateFn = () => {
 };
 
 /**
- * Bloque une page si le role de l'utilisateur n'est pas dans data.roles (ADMIN passe toujours).
+ * Bloque une page si le role de l'utilisateur n'est pas dans data.roles.
  * Redirige vers data.repli si fourni, sinon vers la page d'accueil habituelle du role.
  */
 export const roleGuard: CanActivateFn = (route) => {
