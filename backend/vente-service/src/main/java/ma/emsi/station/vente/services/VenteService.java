@@ -100,7 +100,7 @@ public class VenteService {
             } catch (FeignException e) {
                 // Limite connue : le stock a deja ete decremente. Perspective : pattern Saga / outbox.
                 log.error("Echec d'inscription de la vente {} sur le compte client {}", vente.getId(), r.clientId(), e);
-                throw BusinessException.unavailable("client-service indisponible : vente a credit non enregistree");
+                throw BusinessException.unavailable("Verification du compte client indisponible : vente a credit non enregistree");
             }
         }
         return VenteMapper.toDto(vente);
@@ -117,7 +117,7 @@ public class VenteService {
             throw BusinessException.notFound("Client introuvable : " + clientId);
         } catch (FeignException e) {
             throw BusinessException.unavailable(
-                    "Vente a credit impossible : client-service indisponible (les autres modes de paiement restent possibles)");
+                    "Vente a credit impossible : verification du compte client indisponible (les autres modes de paiement restent possibles)");
         }
         if (!auto.autorise()) {
             throw new BusinessException(HttpStatus.UNPROCESSABLE_ENTITY,
@@ -134,7 +134,7 @@ public class VenteService {
         } catch (FeignException.NotFound e) {
             throw BusinessException.notFound("Cuve associee au pistolet introuvable");
         } catch (FeignException e) {
-            throw BusinessException.unavailable("stock-service indisponible");
+            throw BusinessException.unavailable("Verification du stock indisponible");
         }
     }
 

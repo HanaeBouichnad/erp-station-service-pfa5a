@@ -57,7 +57,7 @@ public class LivraisonService {
         } catch (FeignException.Conflict e) {
             throw BusinessException.conflict("La quantite livree depasse la capacite libre de la cuve");
         } catch (FeignException e) {
-            throw BusinessException.unavailable("stock-service indisponible : livraison non enregistree");
+            throw BusinessException.unavailable("Mise a jour du stock indisponible : livraison non enregistree");
         }
         Livraison l = Livraison.builder()
                 .dateLivraison(LocalDateTime.now())

@@ -1,17 +1,16 @@
 import { DecimalPipe } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../core/auth.service';
 import { Carburant, Cuve, ParametreControle, ParametreFinancier } from '../../core/models';
 import { messageErreur } from '../../core/utils';
+import { NotificationService } from '../../shared/notification/notification.service';
 import { ClientService } from '../../services/client.service';
 import { StockService } from '../../services/stock.service';
 import { VenteService } from '../../services/vente.service';
 
 /**
- * Parametrage du controle des pertes et des finances.
- * Chaque parametre est stocke dans le microservice qui l'utilise :
- * vente-service (ecart de caisse), stock-service (tolerances, seuils), client-service (TVA).
+ * Parametrage du controle des pertes (gerant) et des finances (comptable).
  */
 @Component({
   selector: 'app-parametrage',
@@ -23,6 +22,7 @@ export class ParametragePage implements OnInit {
   private readonly venteSvc = inject(VenteService);
   private readonly stockSvc = inject(StockService);
   private readonly clientSvc = inject(ClientService);
+  private readonly notify = inject(NotificationService);
 
   protected readonly estGerant = this.auth.aRole('GERANT');
   protected readonly estComptable = this.auth.aRole('COMPTABLE');
@@ -31,27 +31,25 @@ export class ParametragePage implements OnInit {
   protected financier: ParametreFinancier | null = null;
   protected carburants: Carburant[] = [];
   protected cuves: Cuve[] = [];
-  protected readonly message = signal('');
-  protected readonly erreur = signal('');
 
   ngOnInit(): void {
-    const err = (e: unknown) => this.erreur.set(messageErreur(e));
-    this.venteSvc.parametresControle().subscribe({ next: (p) => (this.controle = p), error: err });
-    this.clientSvc.parametresFinanciers().subscribe({ next: (p) => (this.financier = p), error: err });
-    this.stockSvc.carburants().subscribe({ next: (c) => (this.carburants = c), error: err });
+    const err = (e: unknown) => this.notify.erreur(messageErreur(e));
     if (this.estGerant) {
+      this.venteSvc.parametresControle().subscribe({ next: (p) => (this.controle = p), error: err });
+      this.stockSvc.carburants().subscribe({ next: (c) => (this.carburants = c), error: err });
       this.stockSvc.cuves().subscribe({ next: (c) => (this.cuves = c), error: err });
+    }
+    if (this.estComptable) {
+      this.clientSvc.parametresFinanciers().subscribe({ next: (p) => (this.financier = p), error: err });
     }
   }
 
   private ok(texte: string): void {
-    this.erreur.set('');
-    this.message.set(texte);
+    this.notify.succes(texte);
   }
 
   private ko(e: unknown): void {
-    this.message.set('');
-    this.erreur.set(messageErreur(e));
+    this.notify.erreur(messageErreur(e));
   }
 
   protected enregistrerControle(): void {

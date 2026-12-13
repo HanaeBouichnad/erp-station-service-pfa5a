@@ -65,9 +65,9 @@ public class PisteService {
         try {
             stockClient.getCuve(r.cuveId());
         } catch (FeignException.NotFound e) {
-            throw BusinessException.badRequest("La cuve " + r.cuveId() + " n'existe pas dans stock-service");
+            throw BusinessException.badRequest("La cuve " + r.cuveId() + " n'existe pas");
         } catch (FeignException e) {
-            throw BusinessException.unavailable("stock-service indisponible, impossible de verifier la cuve");
+            throw BusinessException.unavailable("Verification du stock indisponible, impossible de verifier la cuve");
         }
         Pistolet p = Pistolet.builder().numero(r.numero()).cuveId(r.cuveId())
                 .dernierIndex(r.indexInitial() != null ? r.indexInitial() : 0.0).pompe(pompe).build();
