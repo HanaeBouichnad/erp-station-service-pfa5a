@@ -35,6 +35,10 @@ public class Jaugeage {
     @Column(nullable = false)
     private boolean anomalie;
 
+    /** true si le stock a ete recale sur la mesure. Nullable : absent sur les jaugeages anterieurs a cette colonne. */
+    @Column(name = "recale")
+    private Boolean recale;
+
     @ManyToOne(optional = false)
     @JoinColumn(name = "cuve_id")
     private Cuve cuve;

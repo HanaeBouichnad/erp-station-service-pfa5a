@@ -30,7 +30,7 @@ public final class StockMapper {
         return new JaugeageDTO(j.getId(), j.getDateReleve(), j.getCuve().getId(), j.getCuve().getCode(),
                 j.getCuve().getCarburant().getId(), j.getCuve().getCarburant().getNom(),
                 j.getVolumeTheorique(), j.getVolumeMesure(), j.getEcart(), ecartPourcentage(j),
-                j.getToleranceAppliquee(), j.isAnomalie());
+                j.getToleranceAppliquee(), j.isAnomalie(), j.getRecale());
     }
 
     public static double ecartPourcentage(Jaugeage j) {

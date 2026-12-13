@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -40,6 +41,17 @@ public class JaugeageService {
                 .stream().map(StockMapper::toDto).toList();
     }
 
+    /** Jaugeages de toutes les cuves pour une journee donnee (date locale), tries par heure puis par code de cuve. */
+    @Transactional(readOnly = true)
+    public List<JaugeageDTO> findByDate(LocalDate date) {
+        return jaugeageRepository
+                .findByDateReleveBetweenOrderByDateReleveDesc(date.atStartOfDay(), date.plusDays(1).atStartOfDay())
+                .stream()
+                .sorted(Comparator.comparing(Jaugeage::getDateReleve).thenComparing(j -> j.getCuve().getCode()))
+                .map(StockMapper::toDto)
+                .toList();
+    }
+
     public JaugeageDTO jauger(JaugeageRequest r) {
         Cuve cuve = cuveService.getEntity(r.cuveId());
         double theorique = cuve.getVolumeActuel();
@@ -58,6 +70,7 @@ public class JaugeageService {
                 .ecart(ecart)
                 .toleranceAppliquee(tolerance)
                 .anomalie(anomalie)
+                .recale(r.ajusterStock())
                 .cuve(cuve)
                 .build();
         if (r.ajusterStock()) {

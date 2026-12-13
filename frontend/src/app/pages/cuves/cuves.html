@@ -1,5 +1,10 @@
-<h1>Cuves et jaugeages</h1>
-@if (erreur()) { <div class="msg msg-err">{{ erreur() }}</div> }
+<div class="form-row" style="justify-content: space-between">
+  <h1 style="margin: 0">Cuves et jaugeages</h1>
+  <div class="form-row" style="margin-bottom: 0">
+    <div class="field"><label for="hdate">Date</label><input id="hdate" type="date" [(ngModel)]="filtreDate" /></div>
+    <button class="btn btn-primary" (click)="chargerHistoriqueJour()">Afficher</button>
+  </div>
+</div>
 
 <div class="card">
   <h2>Niveau des cuves (stock théorique)</h2>
@@ -26,7 +31,7 @@
   <div class="form-row">
     <div class="field">
       <label for="cuve">Cuve</label>
-      <select id="cuve" [ngModel]="cuveId" (ngModelChange)="choisirCuve($event)">
+      <select id="cuve" [(ngModel)]="cuveId">
         <option [ngValue]="null">-- choisir --</option>
         @for (c of cuves(); track c.id) { <option [ngValue]="c.id">{{ c.code }} ({{ c.carburantNom }})</option> }
       </select>
@@ -38,36 +43,40 @@
     <label><input type="checkbox" [(ngModel)]="ajusterStock" /> Recaler le stock sur la mesure</label>
     <button class="btn btn-primary" (click)="jauger()">Enregistrer le jaugeage</button>
   </div>
-
-  @if (resultat(); as j) {
-    <div class="msg" [class.msg-err]="j.anomalie" [class.msg-ok]="!j.anomalie">
-      Écart de {{ j.ecart | number: '1.0-3' }} L ({{ j.ecartPourcentage | number: '1.2-2' }} %), tolérance {{ j.toleranceAppliquee | number: '1.2-2' }} % :
-      {{ j.anomalie ? 'ANOMALIE DE COULAGE, le gérant est alerté.' : 'dans la tolérance.' }}
-    </div>
-  }
 </div>
 
-@if (cuveId !== null) {
-  <div class="card">
-    <h2>Historique des jaugeages</h2>
+<div class="card">
+  <h2>Historique des jaugeages</h2>
+  <div class="table-scroll">
     <table>
-      <thead><tr><th>Date</th><th class="num">Théorique</th><th class="num">Mesuré</th><th class="num">Écart</th><th class="num">%</th><th>Résultat</th></tr></thead>
+      <thead>
+        <tr>
+          <th>Heure</th><th>Cuve</th><th>Carburant</th>
+          <th class="num">Théorique (L)</th><th class="num">Mesuré (L)</th>
+          <th class="num">Écart (L)</th><th class="num">Écart (%)</th><th class="num">Tolérance (%)</th>
+          <th>Résultat</th><th>Recalé</th>
+        </tr>
+      </thead>
       <tbody>
-        @for (j of historique(); track j.id) {
+        @for (j of historiqueJour(); track j.id) {
           <tr [class.ligne-alerte]="j.anomalie">
-            <td>{{ j.dateReleve | date: 'dd/MM/yyyy HH:mm' }}</td>
+            <td>{{ j.dateReleve | date: 'HH:mm' }}</td>
+            <td>{{ j.cuveCode }}</td>
+            <td>{{ j.carburantNom }}</td>
             <td class="num">{{ j.volumeTheorique | number: '1.0-3' }}</td>
             <td class="num">{{ j.volumeMesure | number: '1.0-3' }}</td>
-            <td class="num" [class.negatif]="j.ecart < 0">{{ j.ecart | number: '1.0-3' }} L</td>
+            <td class="num" [class.negatif]="j.anomalie">{{ j.ecart | number: '1.0-3' }}</td>
             <td class="num">{{ j.ecartPourcentage | number: '1.2-2' }}</td>
+            <td class="num">{{ j.toleranceAppliquee | number: '1.2-2' }}</td>
             <td>
-              @if (j.anomalie) { <span class="badge badge-danger">Coulage</span> } @else { <span class="badge badge-ok">OK</span> }
+              @if (j.anomalie) { <span class="badge badge-danger">Coulage</span> } @else { <span class="badge badge-ok">Conforme</span> }
             </td>
+            <td>{{ j.recale === null ? '-' : (j.recale ? 'Oui' : 'Non') }}</td>
           </tr>
         } @empty {
-          <tr><td colspan="6" class="muted">Aucun jaugeage pour cette cuve.</td></tr>
+          <tr><td colspan="10" class="muted">Aucun jaugeage pour cette date.</td></tr>
         }
       </tbody>
     </table>
   </div>
-}
+</div>

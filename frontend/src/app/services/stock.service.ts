@@ -35,6 +35,11 @@ export class StockService {
     return this.http.get<Jaugeage[]>(`${this.api}/jaugeages`, { params: { cuveId } });
   }
 
+  /** Jaugeages de toutes les cuves pour une date donnee (ecran "Historique des jaugeages"). */
+  jaugeagesJour(date: string) {
+    return this.http.get<Jaugeage[]>(`${this.api}/jaugeages/jour`, { params: { date } });
+  }
+
   jauger(cuveId: number, volumeMesure: number, ajusterStock: boolean) {
     return this.http.post<Jaugeage>(`${this.api}/jaugeages`, { cuveId, volumeMesure, ajusterStock });
   }

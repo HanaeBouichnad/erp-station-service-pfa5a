@@ -14,5 +14,6 @@ public record JaugeageDTO(
         Double ecart,
         double ecartPourcentage,
         Double toleranceAppliquee,
-        boolean anomalie) {
+        boolean anomalie,
+        Boolean recale) {
 }

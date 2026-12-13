@@ -32,6 +32,12 @@ public class JaugeageController {
         return jaugeageService.findBetween(debut, fin);
     }
 
+    /** Jaugeages de toutes les cuves pour une journee donnee (ecran "Historique des jaugeages"). */
+    @GetMapping("/jour")
+    public List<JaugeageDTO> findByDate(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        return jaugeageService.findByDate(date);
+    }
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public JaugeageDTO jauger(@Valid @RequestBody JaugeageRequest request) {

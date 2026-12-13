@@ -2,7 +2,8 @@ import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Cuve, Jaugeage } from '../../core/models';
-import { messageErreur } from '../../core/utils';
+import { aujourdhui, messageErreur } from '../../core/utils';
+import { NotificationService } from '../../shared/notification/notification.service';
 import { StockService } from '../../services/stock.service';
 
 @Component({
@@ -12,54 +13,61 @@ import { StockService } from '../../services/stock.service';
 })
 export class CuvesPage implements OnInit {
   private readonly stock = inject(StockService);
+  private readonly notify = inject(NotificationService);
+  private readonly decimal = new DecimalPipe('fr');
 
   protected readonly cuves = signal<Cuve[]>([]);
-  protected readonly historique = signal<Jaugeage[]>([]);
-  protected readonly resultat = signal<Jaugeage | null>(null);
-  protected readonly erreur = signal('');
+  protected readonly historiqueJour = signal<Jaugeage[]>([]);
 
   protected cuveId: number | null = null;
   protected volumeMesure: number | null = null;
   protected ajusterStock = true;
+  protected filtreDate = aujourdhui();
 
   ngOnInit(): void {
     this.chargerCuves();
+    this.chargerHistoriqueJour();
   }
 
   private chargerCuves(): void {
     this.stock.cuves().subscribe({
       next: (c) => this.cuves.set(c),
-      error: (e) => this.erreur.set(messageErreur(e)),
+      error: (e) => this.notify.erreur(messageErreur(e)),
     });
   }
 
-  protected choisirCuve(id: number | null): void {
-    this.cuveId = id;
-    this.resultat.set(null);
-    this.historique.set([]);
-    if (id !== null) {
-      this.stock.jaugeages(id).subscribe({ next: (j) => this.historique.set(j), error: () => this.historique.set([]) });
-    }
+  protected chargerHistoriqueJour(): void {
+    this.stock.jaugeagesJour(this.filtreDate).subscribe({
+      next: (j) => this.historiqueJour.set(j),
+      error: (e) => this.notify.erreur(messageErreur(e)),
+    });
   }
 
   protected jauger(): void {
-    this.erreur.set('');
     if (this.cuveId === null || this.volumeMesure === null || this.volumeMesure < 0) {
-      this.erreur.set('Choisissez une cuve et saisissez le volume mesuré.');
+      this.notify.erreur('Choisissez une cuve et saisissez le volume mesuré.');
       return;
     }
     this.stock.jauger(this.cuveId, this.volumeMesure, this.ajusterStock).subscribe({
       next: (j) => {
-        this.resultat.set(j);
+        const ecart = this.decimal.transform(j.ecart, '1.0-3');
+        const pct = this.decimal.transform(j.ecartPourcentage, '1.2-2');
+        const tol = this.decimal.transform(j.toleranceAppliquee, '1.2-2');
+        if (j.anomalie) {
+          this.notify.erreur(
+            `${j.cuveCode} : écart de ${ecart} L (${pct} %), au-delà de la tolérance de ${tol} %. ` +
+              'Anomalie de coulage enregistrée et ajoutée aux alertes du tableau de bord. ' +
+              'À vérifier : fuite, erreur de mesure ou sortie non déclarée.',
+          );
+        } else {
+          this.notify.succes(`${j.cuveCode} : écart de ${ecart} L (${pct} %), dans la tolérance de ${tol} %. Jaugeage conforme.`);
+        }
         this.volumeMesure = null;
         this.chargerCuves();
-        this.choisirCuveSansReset(j.cuveId);
+        this.filtreDate = aujourdhui();
+        this.chargerHistoriqueJour();
       },
-      error: (e) => this.erreur.set(messageErreur(e)),
+      error: (e) => this.notify.erreur(messageErreur(e)),
     });
-  }
-
-  private choisirCuveSansReset(id: number): void {
-    this.stock.jaugeages(id).subscribe({ next: (j) => this.historique.set(j), error: () => this.historique.set([]) });
   }
 }
