@@ -1,6 +1,7 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { AuthService } from '../../core/auth.service';
 import { messageErreur } from '../../core/utils';
+import { NotificationService } from '../../shared/notification/notification.service';
 import { UtilisateurService } from '../../services/utilisateur.service';
 
 const TYPES_PHOTO_AUTORISES = ['image/jpeg', 'image/png'];
@@ -15,9 +16,8 @@ const TAILLE_PHOTO_MAX = 2 * 1024 * 1024;
 export class ProfilPage implements OnInit {
   protected readonly auth = inject(AuthService);
   protected readonly utilisateurSvc = inject(UtilisateurService);
+  private readonly notify = inject(NotificationService);
 
-  protected readonly message = signal('');
-  protected readonly erreur = signal('');
   protected readonly apercu = signal<string | null>(null);
   protected readonly enCours = signal(false);
   private fichierChoisi: File | null = null;
@@ -32,12 +32,10 @@ export class ProfilPage implements OnInit {
   });
 
   ngOnInit(): void {
-    this.utilisateurSvc.chargerProfil().subscribe({ error: (e) => this.erreur.set(messageErreur(e)) });
+    this.utilisateurSvc.chargerProfil().subscribe({ error: (e) => this.notify.erreur(messageErreur(e)) });
   }
 
   protected choisirFichier(event: Event): void {
-    this.message.set('');
-    this.erreur.set('');
     const input = event.target as HTMLInputElement;
     const fichier = input.files?.[0] ?? null;
     input.value = '';
@@ -45,11 +43,11 @@ export class ProfilPage implements OnInit {
       return;
     }
     if (!TYPES_PHOTO_AUTORISES.includes(fichier.type)) {
-      this.erreur.set('Format de fichier invalide : seuls les fichiers JPG et PNG sont acceptés.');
+      this.notify.erreur('Format de fichier invalide : seuls les fichiers JPG et PNG sont acceptés.');
       return;
     }
     if (fichier.size > TAILLE_PHOTO_MAX) {
-      this.erreur.set('Fichier trop volumineux (2 Mo maximum).');
+      this.notify.erreur('Fichier trop volumineux (2 Mo maximum).');
       return;
     }
     this.annulerApercu();
@@ -65,12 +63,12 @@ export class ProfilPage implements OnInit {
     this.utilisateurSvc.changerPhoto(this.fichierChoisi).subscribe({
       next: () => {
         this.enCours.set(false);
-        this.message.set('Photo de profil mise à jour.');
+        this.notify.succes('Photo de profil mise à jour.');
         this.annulerApercu();
       },
       error: (e) => {
         this.enCours.set(false);
-        this.erreur.set(messageErreur(e));
+        this.notify.erreur(messageErreur(e));
       },
     });
   }

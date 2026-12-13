@@ -3,6 +3,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../core/auth.service';
 import { Role } from '../core/models';
 import { Icon, IconName } from '../shared/icon/icon';
+import { Toast } from '../shared/notification/toast';
 import { UtilisateurService } from '../services/utilisateur.service';
 
 interface Entree {
@@ -15,7 +16,7 @@ interface Entree {
 /** Cadre de l'application : menu lateral filtre selon le role + zone de contenu. */
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, Toast],
   templateUrl: './shell.html',
 })
 export class Shell implements OnInit {

@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../core/auth.service';
 import { Client, Facture } from '../../core/models';
 import { aujourdhui, debutDuMois, messageErreur } from '../../core/utils';
+import { NotificationService } from '../../shared/notification/notification.service';
 import { ClientService } from '../../services/client.service';
 
 @Component({
@@ -14,13 +15,12 @@ import { ClientService } from '../../services/client.service';
 export class ClientsPage implements OnInit {
   private readonly clientSvc = inject(ClientService);
   private readonly auth = inject(AuthService);
+  private readonly notify = inject(NotificationService);
 
   /** Le comptable gere clients, factures et reglements ; le gerant consulte les clients. */
   protected readonly peutModifier = this.auth.aRole('COMPTABLE');
   protected readonly clients = signal<Client[]>([]);
   protected readonly factures = signal<Facture[]>([]);
-  protected readonly message = signal('');
-  protected readonly erreur = signal('');
 
   protected nouveauClient = { raisonSociale: '', ice: '', telephone: '', email: '', adresse: '', plafondCredit: 5000 };
   protected facturation = { clientId: null as number | null, debut: debutDuMois(), fin: aujourdhui() };
@@ -32,21 +32,19 @@ export class ClientsPage implements OnInit {
   }
 
   private charger(): void {
-    this.clientSvc.clients().subscribe({ next: (c) => this.clients.set(c), error: (e) => this.erreur.set(messageErreur(e)) });
+    this.clientSvc.clients().subscribe({ next: (c) => this.clients.set(c), error: (e) => this.notify.erreur(messageErreur(e)) });
     if (this.peutModifier) {
-      this.clientSvc.factures().subscribe({ next: (f) => this.factures.set(f), error: (e) => this.erreur.set(messageErreur(e)) });
+      this.clientSvc.factures().subscribe({ next: (f) => this.factures.set(f), error: (e) => this.notify.erreur(messageErreur(e)) });
     }
   }
 
   private ok(texte: string): void {
-    this.erreur.set('');
-    this.message.set(texte);
+    this.notify.succes(texte);
     this.charger();
   }
 
   private ko(e: unknown): void {
-    this.message.set('');
-    this.erreur.set(messageErreur(e));
+    this.notify.erreur(messageErreur(e));
   }
 
   protected creerClient(): void {
@@ -72,7 +70,7 @@ export class ClientsPage implements OnInit {
   protected genererFacture(): void {
     const f = this.facturation;
     if (f.clientId === null) {
-      this.erreur.set('Choisissez un client.');
+      this.notify.erreur('Choisissez un client.');
       return;
     }
     this.clientSvc.genererFacture(f.clientId, f.debut, f.fin).subscribe({
@@ -84,7 +82,7 @@ export class ClientsPage implements OnInit {
   protected regler(): void {
     const r = this.reglement;
     if (r.factureId === null || !r.montant) {
-      this.erreur.set('Choisissez une facture et un montant.');
+      this.notify.erreur('Choisissez une facture et un montant.');
       return;
     }
     this.clientSvc.regler(r.factureId, r.montant, r.mode, r.reference).subscribe({

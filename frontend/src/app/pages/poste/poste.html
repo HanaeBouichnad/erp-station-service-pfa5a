@@ -1,11 +1,16 @@
-<div class="page-header">
-  <div class="page-header-icon"><app-icon name="fuel" [size]="22" /></div>
-  <h1>{{ auth.aRole('POMPISTE') ? 'Poste pompiste' : 'Historique des postes' }}</h1>
+<div class="page-header" style="justify-content: space-between">
+  <div style="display:flex; align-items:center; gap:12px">
+    <div class="page-header-icon"><app-icon name="fuel" [size]="22" /></div>
+    <h1>{{ auth.aRole('POMPISTE') ? 'Poste pompiste' : 'Historique des postes' }}</h1>
+  </div>
+  @if (ongletActif() === 'historique') {
+    <div class="form-row" style="margin-bottom: 0">
+      <div class="field"><label for="hdeb">Du</label><input id="hdeb" type="date" [(ngModel)]="filtreDebut" /></div>
+      <div class="field"><label for="hfin">Au</label><input id="hfin" type="date" [(ngModel)]="filtreFin" /></div>
+      <button class="btn btn-primary" (click)="chargerHistorique()">Afficher</button>
+    </div>
+  }
 </div>
-
-@if (message()) { <div class="msg msg-ok">{{ message() }}</div> }
-@if (avertissement()) { <div class="msg msg-warn">{{ avertissement() }}</div> }
-@if (erreur()) { <div class="msg msg-err">{{ erreur() }}</div> }
 
 <!-- Detail partage entre "resultat de la cloture" et "voir le detail" de l'historique -->
 <ng-template #detailCloture let-c>
@@ -108,13 +113,6 @@
     </div>
   } @else {
     <div class="card">
-      <div class="form-row">
-        <h2 style="margin:0 auto 0 0">Historique des postes</h2>
-        <div class="field"><label for="hdeb">Du</label><input id="hdeb" type="date" [(ngModel)]="filtreDebut" /></div>
-        <div class="field"><label for="hfin">Au</label><input id="hfin" type="date" [(ngModel)]="filtreFin" /></div>
-        <button class="btn btn-primary" (click)="chargerHistorique()">Afficher</button>
-      </div>
-
       <div class="table-scroll">
         <table>
           <thead>

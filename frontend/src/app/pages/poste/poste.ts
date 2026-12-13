@@ -6,6 +6,7 @@ import { AuthService } from '../../core/auth.service';
 import { Client, Cloture, Cuve, LignePistolet, ModePaiement, Pistolet, Poste, PosteHistorique, ReleveIndex, Vente } from '../../core/models';
 import { aujourdhui, messageErreur } from '../../core/utils';
 import { Icon } from '../../shared/icon/icon';
+import { NotificationService } from '../../shared/notification/notification.service';
 import { ClientService } from '../../services/client.service';
 import { StockService } from '../../services/stock.service';
 import { VenteService } from '../../services/vente.service';
@@ -33,6 +34,7 @@ export class PostePage implements OnInit {
   private readonly venteSvc = inject(VenteService);
   private readonly clientSvc = inject(ClientService);
   private readonly stockSvc = inject(StockService);
+  private readonly notify = inject(NotificationService);
 
   protected readonly postes = signal<Poste[]>([]);
   protected readonly posteId = signal<number | null>(null);
@@ -48,9 +50,6 @@ export class PostePage implements OnInit {
   protected readonly detailHistorique = signal<Cloture | null>(null);
   protected readonly enCours = signal(false);
   protected readonly ongletActif = signal<'poste' | 'historique'>(this.router.url.startsWith('/poste/historique') ? 'historique' : 'poste');
-  protected readonly message = signal('');
-  protected readonly avertissement = signal('');
-  protected readonly erreur = signal('');
 
   protected fondCaisse = 500;
   protected filtreDebut = aujourdhui();
@@ -104,14 +103,14 @@ export class PostePage implements OnInit {
   protected chargerHistorique(): void {
     this.venteSvc.historique(this.filtreDebut, this.filtreFin).subscribe({
       next: (h) => this.historique.set(h),
-      error: (e) => this.erreur.set(messageErreur(e)),
+      error: (e) => this.notify.erreur(messageErreur(e)),
     });
   }
 
   protected voirDetail(posteId: number): void {
     this.venteSvc.clotureDetail(posteId).subscribe({
       next: (c) => this.detailHistorique.set(c),
-      error: (e) => this.erreur.set(messageErreur(e)),
+      error: (e) => this.notify.erreur(messageErreur(e)),
     });
   }
 
@@ -128,7 +127,7 @@ export class PostePage implements OnInit {
         const id = selection ?? (actuel !== null && ps.some((p) => p.id === actuel) ? actuel : mien?.id ?? null);
         this.selectionner(id);
       },
-      error: (e) => this.erreur.set(messageErreur(e)),
+      error: (e) => this.notify.erreur(messageErreur(e)),
     });
   }
 
@@ -149,7 +148,7 @@ export class PostePage implements OnInit {
         this.pistolets.set(actifs);
         this.saisieDebut = actifs.map((p) => ({ pistolet: p, utilise: false, index: p.dernierIndex }));
       },
-      error: (e) => this.erreur.set(messageErreur(e)),
+      error: (e) => this.notify.erreur(messageErreur(e)),
     });
   }
 
@@ -159,7 +158,7 @@ export class PostePage implements OnInit {
         this.releves.set(r);
         this.indexFin = Object.fromEntries(r.map((x) => [x.pistoletId, null]));
       },
-      error: (e) => this.erreur.set(messageErreur(e)),
+      error: (e) => this.notify.erreur(messageErreur(e)),
     });
   }
 
@@ -170,42 +169,34 @@ export class PostePage implements OnInit {
     });
   }
 
-  private reinitMessages(): void {
-    this.message.set('');
-    this.avertissement.set('');
-    this.erreur.set('');
-  }
-
   // --------------------------------------------------------------- etape 1
   protected ouvrir(): void {
     if (!confirm(`Ouvrir un poste avec ${this.fondCaisse} DH de fond de caisse ?`)) {
       return;
     }
-    this.reinitMessages();
     this.cloture.set(null);
     this.enCours.set(true);
     this.venteSvc.ouvrirPoste(this.fondCaisse).subscribe({
       next: (p) => {
         this.enCours.set(false);
-        this.message.set(`Poste ouvert avec ${this.fondCaisse} DH de fond de caisse. Saisissez maintenant les index de début.`);
+        this.notify.succes(`Poste ouvert avec ${this.fondCaisse} DH de fond de caisse. Saisissez maintenant les index de début.`);
         this.chargerPostes(p.id);
         this.chargerHistorique();
       },
       error: (e) => {
         this.enCours.set(false);
-        this.erreur.set(messageErreur(e));
+        this.notify.erreur(messageErreur(e));
       },
     });
   }
 
   protected enregistrerIndexDebut(): void {
-    this.reinitMessages();
     const posteId = this.posteId();
     const releves = this.saisieDebut
       .filter((s) => s.utilise)
       .map((s) => ({ pistoletId: s.pistolet.id, index: s.index }));
     if (posteId === null || releves.length === 0) {
-      this.erreur.set('Cochez au moins un pistolet.');
+      this.notify.erreur('Cochez au moins un pistolet.');
       return;
     }
     this.enCours.set(true);
@@ -214,35 +205,35 @@ export class PostePage implements OnInit {
         this.enCours.set(false);
         this.releves.set(r);
         this.indexFin = Object.fromEntries(r.map((x) => [x.pistoletId, null]));
-        this.message.set('Index de début enregistrés.');
         const suspects = r.filter((x) => x.indexDiscontinu);
         if (suspects.length) {
-          this.avertissement.set(
+          this.notify.avertissement(
             'Index discontinu : ' +
               suspects.map((x) => `${this.libellePistolet(x.pistoletId)} (attendu ${x.dernierIndexConnu}, saisi ${x.indexDebut})`).join(' ; ') +
-              '. Le gérant sera alerté.',
+              '. Anomalie ajoutée aux alertes du tableau de bord.',
           );
+        } else {
+          this.notify.succes('Index de début enregistrés.');
         }
         this.chargerHistorique();
       },
       error: (e) => {
         this.enCours.set(false);
-        this.erreur.set(messageErreur(e));
+        this.notify.erreur(messageErreur(e));
       },
     });
   }
 
   // --------------------------------------------------------------- etape 2
   protected enregistrerVente(): void {
-    this.reinitMessages();
     const posteId = this.posteId();
     const f = this.venteForm;
     if (posteId === null || f.pistoletId === null || !f.valeur || f.valeur <= 0) {
-      this.erreur.set('Choisissez un pistolet et saisissez un montant ou un volume positif.');
+      this.notify.erreur('Choisissez un pistolet et saisissez un montant ou un volume positif.');
       return;
     }
     if (f.mode === 'CREDIT' && f.clientId === null) {
-      this.erreur.set('Choisissez le client pour une vente à crédit.');
+      this.notify.erreur('Choisissez le client pour une vente à crédit.');
       return;
     }
     this.enCours.set(true);
@@ -258,28 +249,27 @@ export class PostePage implements OnInit {
       .subscribe({
         next: (v) => {
           this.enCours.set(false);
-          this.message.set(`Vente enregistrée : ${v.volume} L de ${v.carburantNom}, ${v.montantTotal} DH (${v.modePaiement}).`);
+          this.notify.succes(`Vente enregistrée : ${v.volume} L de ${v.carburantNom}, ${v.montantTotal} DH (${v.modePaiement}).`);
           this.venteForm.valeur = null;
           this.ventes.update((liste) => [v, ...liste]);
         },
         error: (e) => {
           this.enCours.set(false);
-          this.erreur.set(messageErreur(e));
+          this.notify.erreur(messageErreur(e));
         },
       });
   }
 
   // --------------------------------------------------------------- etape 3
   protected cloturer(): void {
-    this.reinitMessages();
     const posteId = this.posteId();
     if (posteId === null || this.totalPhysique === null || this.totalPhysique < 0) {
-      this.erreur.set("Saisissez l'argent compté dans la caisse.");
+      this.notify.erreur("Saisissez l'argent compté dans la caisse.");
       return;
     }
     const manquants = this.releves().filter((r) => this.indexFin[r.pistoletId] === null || this.indexFin[r.pistoletId] === undefined);
     if (manquants.length) {
-      this.erreur.set("Saisissez l'index de fin de chaque pistolet.");
+      this.notify.erreur("Saisissez l'index de fin de chaque pistolet.");
       return;
     }
     const indexFin = this.releves().map((r) => ({ pistoletId: r.pistoletId, index: this.indexFin[r.pistoletId] as number }));
@@ -290,9 +280,9 @@ export class PostePage implements OnInit {
         this.cloture.set(c);
         this.totalPhysique = null;
         if (c.ecartHorsTolerance) {
-          this.avertissement.set(`Écart de ${c.ecart} DH, au-delà des ${c.seuilEcartApplique} DH tolérés : le gérant est alerté.`);
+          this.notify.avertissement(`Écart de ${c.ecart} DH, au-delà des ${c.seuilEcartApplique} DH tolérés. Anomalie ajoutée aux alertes du tableau de bord.`);
         } else {
-          this.message.set('Poste clôturé. Écart dans la tolérance.');
+          this.notify.succes('Poste clôturé. Écart dans la tolérance.');
         }
         this.chargerPistolets();
         this.chargerPostes();
@@ -300,7 +290,7 @@ export class PostePage implements OnInit {
       },
       error: (e) => {
         this.enCours.set(false);
-        this.erreur.set(messageErreur(e));
+        this.notify.erreur(messageErreur(e));
       },
     });
   }

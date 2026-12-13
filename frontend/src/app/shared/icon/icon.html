@@ -117,6 +117,19 @@
       <path d="M12 8v5" />
       <path d="M12 16h.01" />
     }
+    @case ('x') {
+      <path d="M6 6l12 12" />
+      <path d="M18 6L6 18" />
+    }
+    @case ('bell') {
+      <path d="M6 10a6 6 0 0 1 12 0c0 4 1.5 5.5 2 6.5H4c0.5-1 2-2.5 2-6.5z" />
+      <path d="M10 19a2 2 0 0 0 4 0" />
+    }
+    @case ('receipt') {
+      <path d="M6 3h12v18l-2.5-1.5L13 21l-2.5-1.5L8 21l-2-1.5V3z" />
+      <path d="M9 8h6" />
+      <path d="M9 12h6" />
+    }
     @default {
       <circle cx="12" cy="12" r="9" />
       <path d="M12 11v5" />

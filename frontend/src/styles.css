@@ -82,11 +82,47 @@ h2 { font-size: 16px; margin: 0 0 12px; }
 .card-accent { border-left: 4px solid var(--bleu-clair); }
 .grid { display: grid; gap: 16px; }
 .grid-2 { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+.grid-3 { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
 .grid-4 { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
 .kpi { background: var(--carte); border: 1px solid var(--bord); border-radius: 12px; padding: 14px 16px; box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04); }
 .kpi-label { color: var(--gris); font-size: 12px; text-transform: uppercase; letter-spacing: 0.03em; }
 .kpi-value { font-size: 22px; font-weight: 600; margin-top: 4px; }
 .kpi-danger .kpi-value { color: var(--rouge); }
+.kpi-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.kpi-icone { width: 44px; height: 44px; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.kpi-icone-ambre { background: #fdf0da; color: var(--orange); }
+.kpi-icone-vert { background: #e6f4ea; color: var(--vert); }
+.kpi-icone-bleu { background: var(--bleu-pale); color: var(--bleu-clair); }
+.kpi-icone-rouge { background: #fdecea; color: var(--rouge); }
+
+/* Alertes du jour : une carte par alerte */
+.carte-entete { display: flex; align-items: center; justify-content: space-between; }
+.alerte-carte { display: flex; gap: 10px; background: #fdecea; border: 1px solid #f7cfc9; border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; }
+.alerte-carte:last-child { margin-bottom: 0; }
+.alerte-carte .icon { color: var(--rouge); flex-shrink: 0; margin-top: 2px; }
+.alerte-titre { font-weight: 600; margin-top: 4px; }
+.alerte-detail { font-size: 12.5px; color: var(--gris); margin-top: 2px; }
+
+/* Jauge circulaire (niveau des cuves, SVG pur) */
+.jauges-cuves { display: flex; flex-wrap: wrap; gap: 20px; justify-content: space-around; }
+.jauge-cuve { text-align: center; }
+.jauge-cuve-titre { font-weight: 600; }
+.jauge-cercle { position: relative; width: 140px; height: 140px; margin: 10px auto; }
+.jauge-cercle svg { transform: rotate(-90deg); transform-origin: center; }
+.jauge-cercle-texte { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.jauge-cercle-pct { font-size: 20px; font-weight: 700; color: var(--texte); }
+.jauge-cercle-pct.alerte { color: var(--rouge); }
+.jauge-cercle-volume { font-size: 12.5px; color: var(--gris); }
+.jauge-cuve-legende { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; }
+.jauge-cuve-legende .muted { display: block; font-size: 12.5px; }
+
+/* Barres horizontales (ventes par carburant) */
+.barre-h-ligne { margin-bottom: 14px; }
+.barre-h-ligne:last-child { margin-bottom: 0; }
+.barre-h-entete { display: flex; align-items: center; justify-content: space-between; font-size: 13px; margin-bottom: 5px; gap: 8px; }
+.barre-h-piste { height: 10px; background: #e7ecf2; border-radius: 5px; overflow: hidden; }
+.barre-h-remplie { height: 100%; border-radius: 5px; }
+.point-serie { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
 
 /* En-tete de page (icone + titre) */
 .page-header { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
@@ -163,6 +199,10 @@ input.small { width: 110px; }
 .badge-ok { background: #e6f4ea; color: var(--vert); }
 .badge-warn { background: #fff4e0; color: var(--orange); }
 .badge-danger { background: #fdecea; color: var(--rouge); }
+.toast { position: fixed; top: 16px; right: 16px; z-index: 1000; display: flex; align-items: center; gap: 10px; max-width: 460px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15); }
+.toast-texte { flex: 1; }
+.toast-fermer { background: none; border: none; padding: 2px; display: flex; color: inherit; opacity: 0.65; cursor: pointer; }
+.toast-fermer:hover { opacity: 1; }
 .muted { color: var(--gris); }
 .formule { font-size: 11px; color: var(--gris); margin-left: 6px; }
 .positif { color: var(--vert); }
@@ -198,7 +238,7 @@ input.small { width: 110px; }
   .user { flex: 1 1 auto; margin: 0; padding: 0 0 0 8px; border-top: none; border-left: 1px solid rgba(255, 255, 255, 0.15); display: flex; align-items: center; gap: 12px; }
   .user-profil { margin-bottom: 0; }
   .content { padding: 16px; }
-  .grid-2, .grid-4 { grid-template-columns: 1fr; }
+  .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 520px) {

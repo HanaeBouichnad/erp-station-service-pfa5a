@@ -1,6 +1,4 @@
 <h1>Mon profil</h1>
-@if (message()) { <div class="msg msg-ok">{{ message() }}</div> }
-@if (erreur()) { <div class="msg msg-err">{{ erreur() }}</div> }
 
 @if (utilisateurSvc.profil(); as p) {
   <div class="card">

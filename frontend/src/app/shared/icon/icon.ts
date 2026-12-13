@@ -22,7 +22,10 @@ export type IconName =
   | 'check-circle'
   | 'alert-triangle'
   | 'alert-circle'
-  | 'info-circle';
+  | 'info-circle'
+  | 'x'
+  | 'bell'
+  | 'receipt';
 
 /** Icone SVG inline (aucune dependance externe) : un seul composant reutilise partout dans l'app. */
 @Component({

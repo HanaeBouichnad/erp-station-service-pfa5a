@@ -1,0 +1,14 @@
+@if (notify.notification(); as n) {
+  <div
+    class="msg toast"
+    [class.msg-ok]="n.type === 'succes'"
+    [class.msg-err]="n.type === 'erreur'"
+    [class.msg-warn]="n.type === 'avertissement'"
+  >
+    <app-icon [name]="icone(n.type)" [size]="18" />
+    <span class="toast-texte">{{ n.texte }}</span>
+    <button type="button" class="toast-fermer" (click)="notify.fermer()" aria-label="Fermer">
+      <app-icon name="x" [size]="16" />
+    </button>
+  </div>
+}
