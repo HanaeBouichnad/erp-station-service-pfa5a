@@ -9,8 +9,8 @@ export class StatistiquesService {
   private readonly http = inject(HttpClient);
   private readonly api = `${environment.apiUrl}/api/statistiques`;
 
-  dashboard() {
-    return this.http.get<Dashboard>(`${this.api}/dashboard`);
+  dashboard(date: string) {
+    return this.http.get<Dashboard>(`${this.api}/dashboard`, { params: { date } });
   }
 
   pertes(debut: string, fin: string) {

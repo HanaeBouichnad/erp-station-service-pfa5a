@@ -4,19 +4,60 @@
   <div class="field"><label for="sfin">Au</label><input id="sfin" type="date" [(ngModel)]="fin" /></div>
   <button class="btn btn-primary" (click)="charger()">Afficher</button>
 </div>
-@if (erreur()) { <div class="msg msg-err">{{ erreur() }}</div> }
-
 @if (pertes(); as p) {
   <div class="grid grid-4" style="margin-bottom:16px">
     <div class="kpi kpi-danger"><div class="kpi-label">Pertes totales</div><div class="kpi-value">{{ p.totalPertesDH | number: '1.2-2' }} DH</div></div>
-    <div class="kpi"><div class="kpi-label">Carburant perdu</div><div class="kpi-value">{{ p.perteCarburantLitres | number: '1.0-1' }} L</div><div class="muted">{{ p.perteCarburantDH | number: '1.2-2' }} DH au prix d'achat</div></div>
     <div class="kpi"><div class="kpi-label">Manquants de caisse</div><div class="kpi-value">{{ p.manquantsCaisseDH | number: '1.2-2' }} DH</div></div>
+    <div class="kpi"><div class="kpi-label">Carburant perdu</div><div class="kpi-value">{{ p.perteCarburantLitres | number: '1.0-1' }} L</div><div class="muted">{{ p.perteCarburantDH | number: '1.2-2' }} DH au prix d'achat</div></div>
     <div class="kpi"><div class="kpi-label">Anomalies</div><div class="kpi-value">{{ p.nombreAnomaliesJaugeage + p.nombreEcartsCaisseHorsTolerance + p.nombreIndexDiscontinus }}</div>
-      <div class="muted">{{ p.nombreAnomaliesJaugeage }} coulage, {{ p.nombreEcartsCaisseHorsTolerance }} caisse, {{ p.nombreIndexDiscontinus }} index</div></div>
+      <div class="muted">{{ p.nombreEcartsCaisseHorsTolerance }} caisse, {{ p.nombreIndexDiscontinus }} index, {{ p.nombreAnomaliesJaugeage }} coulage</div></div>
   </div>
+}
 
+<div class="card">
+  <h2>Écarts de caisse par pompiste</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Pompiste</th><th class="num">Postes</th><th class="num">Volume vendu (L)</th>
+        <th class="num">Montant attendu</th><th class="num">Montant versé</th><th class="num">Écart</th>
+        <th class="num">Postes hors tolérance</th><th class="num">Index discontinus constatés</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (b of pompistes(); track b.pompiste) {
+        <tr [class.ligne-alerte]="b.nombreEcartsHorsTolerance > 0">
+          <td>{{ b.pompiste }}</td>
+          <td class="num">{{ b.nombrePostes }}</td>
+          <td class="num">{{ b.volumeVendu | number: '1.0-0' }}</td>
+          <td class="num">{{ b.montantAttendu | number: '1.2-2' }}</td>
+          <td class="num">{{ b.montantVerse | number: '1.2-2' }}</td>
+          <td class="num" [class.positif]="b.ecart === 0" [class.negatif]="b.ecart < 0 && b.nombreEcartsHorsTolerance > 0">{{ b.ecart | number: '1.2-2' }}</td>
+          <td class="num">{{ b.nombreEcartsHorsTolerance }}</td>
+          <td class="num">{{ b.nombreIndexDiscontinus }}</td>
+        </tr>
+      } @empty {
+        <tr><td colspan="8" class="muted">Aucun poste clôturé sur la période.</td></tr>
+      }
+      @if (pompistes().length) {
+        <tr>
+          <td><strong>Total</strong></td>
+          <td class="num"><strong>{{ totalPompistes().nombrePostes }}</strong></td>
+          <td class="num"><strong>{{ totalPompistes().volumeVendu | number: '1.0-0' }}</strong></td>
+          <td class="num"><strong>{{ totalPompistes().montantAttendu | number: '1.2-2' }}</strong></td>
+          <td class="num"><strong>{{ totalPompistes().montantVerse | number: '1.2-2' }}</strong></td>
+          <td class="num"><strong>{{ totalPompistes().ecart | number: '1.2-2' }}</strong></td>
+          <td class="num"><strong>{{ totalPompistes().nombreEcartsHorsTolerance }}</strong></td>
+          <td class="num"><strong>{{ totalPompistes().nombreIndexDiscontinus }}</strong></td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>
+
+@if (pertes(); as p) {
   <div class="card">
-    <h2>Écarts de jaugeage par cuve (coulage)</h2>
+    <h2>Écarts de stock par cuve</h2>
     <table>
       <thead><tr><th>Cuve</th><th>Carburant</th><th class="num">Jaugeages</th><th class="num">Anomalies</th><th class="num">Écart cumulé</th><th class="num">Valeur</th><th class="num">Pire écart</th><th class="num">Tolérance</th></tr></thead>
       <tbody>
@@ -38,30 +79,6 @@
     </table>
   </div>
 }
-
-<div class="card">
-  <h2>Bilan par pompiste</h2>
-  <table>
-    <thead><tr><th>Pompiste</th><th class="num">Postes</th><th class="num">Volume</th><th class="num">CA compteurs</th><th class="num">Écart total</th><th class="num">Manquants</th><th class="num">Écart moyen</th><th class="num">Hors tolérance</th><th class="num">Index discontinus</th></tr></thead>
-    <tbody>
-      @for (b of pompistes(); track b.pompiste) {
-        <tr [class.ligne-alerte]="b.nombreEcartsHorsTolerance > 0 || b.nombreIndexDiscontinus > 0">
-          <td>{{ b.pompiste }}</td>
-          <td class="num">{{ b.nombrePostes }}</td>
-          <td class="num">{{ b.volumeVendu | number: '1.0-0' }} L</td>
-          <td class="num">{{ b.chiffreAffaires | number: '1.2-2' }}</td>
-          <td class="num" [class.negatif]="b.ecartTotal < 0">{{ b.ecartTotal | number: '1.2-2' }}</td>
-          <td class="num">{{ b.manquantsDH | number: '1.2-2' }}</td>
-          <td class="num">{{ b.ecartMoyen | number: '1.2-2' }}</td>
-          <td class="num">{{ b.nombreEcartsHorsTolerance }}</td>
-          <td class="num">{{ b.nombreIndexDiscontinus }}</td>
-        </tr>
-      } @empty {
-        <tr><td colspan="9" class="muted">Aucun poste clôturé sur la période.</td></tr>
-      }
-    </tbody>
-  </table>
-</div>
 
 <div class="grid grid-2">
   <div class="card">

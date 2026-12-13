@@ -3,9 +3,9 @@ package ma.emsi.station.statistiques.dtos;
 import java.math.BigDecimal;
 
 /**
- * Bilan d'un pompiste sur la periode. manquantsDH : somme des ecarts negatifs (argent manquant).
+ * Bilan d'un pompiste sur la periode. ecart = montantVerse - montantAttendu (meme calcul que l'Historique des postes).
  */
 public record PerformancePompisteDTO(String pompiste, int nombrePostes, Double volumeVendu,
-                                     BigDecimal chiffreAffaires, BigDecimal ecartTotal, BigDecimal manquantsDH,
-                                     BigDecimal ecartMoyen, int nombreEcartsHorsTolerance, int nombreIndexDiscontinus) {
+                                     BigDecimal montantAttendu, BigDecimal montantVerse, BigDecimal ecart,
+                                     int nombreEcartsHorsTolerance, int nombreIndexDiscontinus) {
 }

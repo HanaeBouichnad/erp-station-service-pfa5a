@@ -23,7 +23,8 @@ public interface VenteClient {
     /** Vue partielle d'une cloture de caisse. */
     record Cloture(Long id, Long posteId, String pompiste, LocalDateTime dateCloture, Double volumeCompteurs,
                    BigDecimal montantCompteurs, BigDecimal totalTheorique, BigDecimal totalPhysique, BigDecimal ecart,
-                   BigDecimal seuilEcartApplique, boolean ecartHorsTolerance, int nbIndexDiscontinus) {
+                   BigDecimal seuilEcartApplique, boolean ecartHorsTolerance, int nbIndexDiscontinus,
+                   BigDecimal montantVerseTotal) {
     }
 
     @GetMapping("/api/ventes/resume")

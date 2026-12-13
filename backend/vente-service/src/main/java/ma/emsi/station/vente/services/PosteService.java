@@ -269,7 +269,7 @@ public class PosteService {
         } catch (FeignException.NotFound e) {
             throw BusinessException.notFound("Cuve associee au pistolet introuvable");
         } catch (FeignException e) {
-            throw BusinessException.unavailable("stock-service indisponible : cloture impossible pour le moment");
+            throw BusinessException.unavailable("Verification du stock indisponible : cloture impossible pour le moment");
         }
     }
 
