@@ -1,11 +1,11 @@
 <div class="form-row" style="justify-content: space-between">
   <h1>Tableau de bord</h1>
-  <button class="btn btn-light" (click)="charger()">Actualiser</button>
+  <div class="form-row" style="margin-bottom: 0">
+    <div class="field"><label for="ddate">Date</label><input id="ddate" type="date" [(ngModel)]="date" /></div>
+    <button class="btn btn-primary" (click)="charger()">Afficher</button>
+    <button class="btn btn-light" (click)="charger()">Actualiser</button>
+  </div>
 </div>
-
-@if (erreur()) {
-  <div class="msg msg-err">{{ erreur() }}</div>
-}
 
 @if (data(); as d) {
   <p class="muted">Journée du {{ d.date | date: 'fullDate' }}</p>
@@ -15,79 +15,162 @@
   }
 
   <div class="grid grid-4" style="margin-bottom:16px">
-    <div class="kpi"><div class="kpi-label">Chiffre d'affaires</div><div class="kpi-value">{{ d.chiffreAffaires | number: '1.2-2' }} DH</div></div>
-    <div class="kpi"><div class="kpi-label">Volume vendu</div><div class="kpi-value">{{ d.volumeTotal | number: '1.0-0' }} L</div></div>
-    <div class="kpi"><div class="kpi-label">Nombre de ventes</div><div class="kpi-value">{{ d.nombreVentes }}</div></div>
-    <div class="kpi" [class.kpi-danger]="d.alertes.length > 0"><div class="kpi-label">Alertes</div><div class="kpi-value">{{ d.alertes.length }}</div></div>
+    <div class="kpi">
+      <div class="kpi-row">
+        <div>
+          <div class="kpi-label">Chiffre d'affaires</div>
+          <div class="kpi-value">{{ d.chiffreAffaires | number: '1.2-2' }} DH</div>
+        </div>
+        <div class="kpi-icone kpi-icone-ambre"><app-icon name="coins" [size]="22" /></div>
+      </div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-row">
+        <div>
+          <div class="kpi-label">Volume vendu</div>
+          <div class="kpi-value">{{ d.volumeTotal | number: '1.0-0' }} L</div>
+        </div>
+        <div class="kpi-icone kpi-icone-vert"><app-icon name="fuel" [size]="22" /></div>
+      </div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-row">
+        <div>
+          <div class="kpi-label">Nombre de ventes</div>
+          <div class="kpi-value">{{ d.nombreVentes }}</div>
+        </div>
+        <div class="kpi-icone kpi-icone-vert"><app-icon name="receipt" [size]="22" /></div>
+      </div>
+    </div>
+    <div class="kpi" [class.kpi-danger]="d.alertes.length > 0">
+      <div class="kpi-row">
+        <div>
+          <div class="kpi-label">Alertes</div>
+          <div class="kpi-value">{{ d.alertes.length }}</div>
+        </div>
+        <div class="kpi-icone kpi-icone-rouge"><app-icon name="bell" [size]="22" /></div>
+      </div>
+    </div>
   </div>
 
-  <div class="grid grid-2">
+  <div class="grid grid-3">
     <div class="card">
-      <h2>Alertes du jour</h2>
+      <div class="carte-entete">
+        <h2 class="titre-avec-icone"><app-icon name="bell" [size]="18" /> Alertes du {{ d.date | date: 'dd/MM/yyyy' }}</h2>
+        <span class="muted">({{ d.alertes.length }})</span>
+      </div>
       @if (d.alertes.length) {
-        <ul class="alertes">
-          @for (a of d.alertes; track $index) {
-            <li class="negatif">{{ a }}</li>
-          }
-        </ul>
+        @for (a of d.alertes; track $index) {
+          <div class="alerte-carte">
+            <app-icon [name]="iconeAlerte" [size]="18" />
+            <div>
+              <span class="badge badge-danger">{{ libelleAlerte(a.type) }}</span>
+              @switch (a.type) {
+                @case ('COULAGE') {
+                  <div class="alerte-titre">Cuve {{ a.cuveCode }} : écart de {{ a.ecartLitres | number: '1.0-1' }} L</div>
+                  <div class="alerte-detail">Taux : {{ a.ecartPourcentage | number: '1.2-2' }} % — tolérance : {{ a.tolerancePourcentage | number: '1.2-2' }} %</div>
+                }
+                @case ('ECART_CAISSE') {
+                  <div class="alerte-titre">{{ a.pompiste }} : {{ a.ecartCaisse | number: '1.2-2' }} DH</div>
+                  <div class="alerte-detail">Tolérance autorisée : {{ a.seuilEcartCaisse | number: '1.2-2' }} DH</div>
+                }
+                @case ('INDEX_DISCONTINU') {
+                  <div class="alerte-titre">{{ a.pompiste }} : {{ a.nbPistoletsAVerifier }} pistolet{{ a.nbPistoletsAVerifier! > 1 ? 's' : '' }} à vérifier</div>
+                  <div class="alerte-detail">Anomalie d'indexation enregistrée</div>
+                }
+                @default {
+                  <div class="alerte-titre">Cuve {{ a.cuveCode }} ({{ a.carburantNom }}) : stock bas</div>
+                  <div class="alerte-detail">{{ a.volumeActuel | number: '1.0-0' }} L sur seuil {{ a.seuilAlerte | number: '1.0-0' }} L</div>
+                }
+              }
+            </div>
+          </div>
+        }
       } @else {
-        <p class="positif">Aucune anomalie aujourd'hui.</p>
+        <p class="msg msg-ok">Aucune anomalie ce jour.</p>
       }
     </div>
 
     <div class="card">
-      <h2>Niveau des cuves</h2>
-      <table>
-        <thead><tr><th>Cuve</th><th>Carburant</th><th class="num">Volume</th><th>Remplissage</th></tr></thead>
-        <tbody>
-          @for (c of d.cuves; track c.id) {
-            <tr [class.ligne-alerte]="c.enAlerte">
-              <td>{{ c.code }}</td>
-              <td>{{ c.carburantNom }}</td>
-              <td class="num">{{ c.volumeActuel | number: '1.0-0' }} L</td>
-              <td>
-                <div class="jauge" [class.alerte]="c.enAlerte"><div [style.width.%]="c.tauxRemplissage"></div></div>
-                <span class="muted">{{ c.tauxRemplissage | number: '1.0-1' }} %</span>
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
+      <h2 class="titre-avec-icone"><app-icon name="tank" [size]="18" /> Niveau actuel des cuves</h2>
+      <div class="jauges-cuves">
+        @for (c of d.cuves; track c.id; let i = $index) {
+          <div class="jauge-cuve">
+            <div class="jauge-cuve-titre">{{ c.code }}</div>
+            <div class="muted">({{ c.carburantNom }})</div>
+            <div class="jauge-cercle">
+              <svg viewBox="0 0 120 120" width="140" height="140">
+                <circle cx="60" cy="60" r="50" fill="none" stroke="#e7ecf2" stroke-width="12" />
+                <circle
+                  cx="60" cy="60" r="50" fill="none" stroke-width="12" stroke-linecap="round"
+                  [attr.stroke]="c.enAlerte ? 'var(--rouge)' : couleurSerie(i)"
+                  [attr.stroke-dasharray]="circonferenceJauge"
+                  [attr.stroke-dashoffset]="dashOffsetJauge(c.tauxRemplissage)"
+                />
+              </svg>
+              <div class="jauge-cercle-texte">
+                <div class="jauge-cercle-pct" [class.alerte]="c.enAlerte">{{ c.tauxRemplissage | number: '1.1-1' }} %</div>
+                <div class="jauge-cercle-volume">{{ c.volumeActuel | number: '1.0-0' }} L</div>
+              </div>
+            </div>
+            <div class="jauge-cuve-legende">
+              <span class="point-serie" [style.background]="c.enAlerte ? 'var(--rouge)' : couleurSerie(i)"></span>
+              <span>{{ c.carburantNom }}</span>
+            </div>
+            <div class="muted">{{ c.capaciteMax | number: '1.0-0' }} L</div>
+          </div>
+        }
+      </div>
     </div>
 
     <div class="card">
-      <h2>Ventes par carburant</h2>
-      <table>
-        <thead><tr><th>Carburant</th><th class="num">Volume</th><th class="num">CA</th><th class="num">Ventes</th></tr></thead>
-        <tbody>
-          @for (v of d.ventesParCarburant; track v.carburantId) {
-            <tr>
-              <td>{{ v.carburantNom }}</td>
-              <td class="num">{{ v.volumeTotal | number: '1.0-2' }} L</td>
-              <td class="num">{{ v.chiffreAffaires | number: '1.2-2' }} DH</td>
-              <td class="num">{{ v.nombreVentes }}</td>
-            </tr>
-          } @empty {
-            <tr><td colspan="4" class="muted">Aucune vente aujourd'hui.</td></tr>
-          }
-        </tbody>
-      </table>
-    </div>
+      <h2 class="titre-avec-icone"><app-icon name="fuel" [size]="18" /> Ventes par carburant</h2>
+      @for (v of d.ventesParCarburant; track v.carburantId; let i = $index) {
+        <div class="barre-h-ligne">
+          <div class="barre-h-entete">
+            <span><span class="point-serie" [style.background]="couleurSerie(i)"></span> {{ v.carburantNom }}</span>
+            <span class="muted">{{ v.volumeTotal | number: '1.0-0' }} L — {{ v.chiffreAffaires | number: '1.2-2' }} DH</span>
+          </div>
+          <div class="barre-h-piste">
+            <div class="barre-h-remplie" [style.width.%]="(v.volumeTotal / volumeMaxCarburant()) * 100" [style.background]="couleurSerie(i)"></div>
+          </div>
+        </div>
+      } @empty {
+        <p class="muted">Aucune vente ce jour.</p>
+      }
 
-    @if (d.encoursClients; as e) {
-      <div class="card">
-        <h2>Clients à crédit</h2>
-        <p>Encours total : <strong>{{ e.encoursTotal | number: '1.2-2' }} DH</strong> ({{ e.nombreClients }} clients)</p>
-        <p>Factures impayées : <strong>{{ e.impayesFactures | number: '1.2-2' }} DH</strong></p>
-        @if (e.clientsProchesPlafond.length) {
-          <p class="negatif">Proches du plafond :</p>
-          <ul class="alertes">
-            @for (c of e.clientsProchesPlafond; track c.id) {
-              <li>{{ c.raisonSociale }} : {{ c.soldeActuel | number: '1.2-2' }} / {{ c.plafondCredit | number: '1.2-2' }} DH</li>
-            }
-          </ul>
-        }
-      </div>
-    }
+      @if (d.ventesParCarburant.length) {
+        <div class="grid grid-2" style="margin-top:14px; gap:10px">
+          @for (v of d.ventesParCarburant; track v.carburantId) {
+            <div class="kpi">
+              <div class="kpi-label">{{ v.carburantNom }}</div>
+              <div class="kpi-value" style="font-size:16px">{{ v.volumeTotal | number: '1.0-0' }} L</div>
+              <div class="muted">{{ v.chiffreAffaires | number: '1.2-2' }} DH — {{ v.nombreVentes }} ventes</div>
+            </div>
+          }
+        </div>
+      }
+    </div>
   </div>
+
+  @if (d.encoursClients; as e) {
+    <div class="card">
+      <h2 class="titre-avec-icone"><app-icon name="users" [size]="18" /> Clients à crédit (encours actuel)</h2>
+      <div class="info-ligne">
+        <span class="info-item">Encours total : <strong>{{ e.encoursTotal | number: '1.2-2' }} DH</strong></span>
+        <span class="info-sep"></span>
+        <span class="info-item">Clients : <strong>{{ e.nombreClients }}</strong></span>
+        <span class="info-sep"></span>
+        <span class="info-item">Factures impayées : <strong>{{ e.impayesFactures | number: '1.2-2' }} DH</strong></span>
+      </div>
+      @if (e.clientsProchesPlafond.length) {
+        <p class="negatif">Proches du plafond :</p>
+        <ul class="alertes">
+          @for (c of e.clientsProchesPlafond; track c.id) {
+            <li>{{ c.raisonSociale }} : {{ c.soldeActuel | number: '1.2-2' }} / {{ c.plafondCredit | number: '1.2-2' }} DH</li>
+          }
+        </ul>
+      }
+    </div>
+  }
 }

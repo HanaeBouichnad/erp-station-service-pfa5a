@@ -54,7 +54,7 @@ public class StatistiquesController {
         return service.pertes(debut != null ? debut : f.withDayOfMonth(1), f);
     }
 
-    /** Bilan par pompiste (ecarts, manquants, index discontinus), du plus gros manquant au plus petit. */
+    /** Ecarts de caisse par pompiste, de l'ecart le plus defavorable au plus favorable. */
     @GetMapping("/pompistes")
     public List<PerformancePompisteDTO> pompistes(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate debut,

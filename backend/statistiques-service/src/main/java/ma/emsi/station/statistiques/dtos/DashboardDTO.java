@@ -9,7 +9,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * Tableau de bord du jour. alertes : messages a afficher au gerant (stock bas, ecart de caisse,
+ * Tableau de bord du jour choisi. alertes : anomalies du jour (stock bas, ecart de caisse,
  * coulage, index discontinu). servicesIndisponibles : microservices qui n'ont pas repondu.
  */
 public record DashboardDTO(
@@ -21,6 +21,6 @@ public record DashboardDTO(
         List<Cuve> cuves,
         List<Cuve> cuvesEnAlerte,
         Encours encoursClients,
-        List<String> alertes,
+        List<AlerteDTO> alertes,
         List<String> servicesIndisponibles) {
 }

@@ -56,6 +56,7 @@ export interface Jaugeage {
   ecartPourcentage: number;
   toleranceAppliquee: number;
   anomalie: boolean;
+  recale: boolean | null;
 }
 
 // ---------------- achat-service
@@ -263,6 +264,23 @@ export interface Encours {
   clientsProchesPlafond: { id: number; raisonSociale: string; plafondCredit: number; soldeActuel: number }[];
 }
 
+export type TypeAlerte = 'STOCK_BAS' | 'COULAGE' | 'ECART_CAISSE' | 'INDEX_DISCONTINU';
+
+export interface Alerte {
+  type: TypeAlerte;
+  cuveCode: string | null;
+  carburantNom: string | null;
+  pompiste: string | null;
+  volumeActuel: number | null;
+  seuilAlerte: number | null;
+  ecartLitres: number | null;
+  ecartPourcentage: number | null;
+  tolerancePourcentage: number | null;
+  ecartCaisse: number | null;
+  seuilEcartCaisse: number | null;
+  nbPistoletsAVerifier: number | null;
+}
+
 export interface Dashboard {
   date: string;
   chiffreAffaires: number;
@@ -272,7 +290,7 @@ export interface Dashboard {
   cuves: Cuve[];
   cuvesEnAlerte: Cuve[];
   encoursClients: Encours | null;
-  alertes: string[];
+  alertes: Alerte[];
   servicesIndisponibles: string[];
 }
 
@@ -304,10 +322,9 @@ export interface PerformancePompiste {
   pompiste: string;
   nombrePostes: number;
   volumeVendu: number;
-  chiffreAffaires: number;
-  ecartTotal: number;
-  manquantsDH: number;
-  ecartMoyen: number;
+  montantAttendu: number;
+  montantVerse: number;
+  ecart: number;
   nombreEcartsHorsTolerance: number;
   nombreIndexDiscontinus: number;
 }

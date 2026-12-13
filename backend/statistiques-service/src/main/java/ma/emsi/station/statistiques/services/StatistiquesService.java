@@ -41,27 +41,27 @@ public class StatistiquesService {
     public DashboardDTO dashboard(LocalDate date) {
         List<String> indisponibles = new ArrayList<>();
 
-        List<ResumeCarburant> ventes = safe(() -> venteClient.resume(date, date), List.of(), "vente-service", indisponibles);
-        List<Cloture> clotures = safe(() -> venteClient.clotures(date, date), List.of(), "vente-service", indisponibles);
-        List<StockClient.Cuve> cuves = safe(stockClient::cuves, List.of(), "stock-service", indisponibles);
-        List<StockClient.Jaugeage> jaugeages = safe(() -> stockClient.jaugeages(date, date), List.of(), "stock-service", indisponibles);
-        ClientClient.Encours encours = safe(clientClient::encours, null, "client-service", indisponibles);
+        List<ResumeCarburant> ventes = safe(() -> venteClient.resume(date, date), List.of(), "Ventes et caisse", indisponibles);
+        List<Cloture> clotures = safe(() -> venteClient.clotures(date, date), List.of(), "Ventes et caisse", indisponibles);
+        List<StockClient.Cuve> cuves = safe(stockClient::cuves, List.of(), "Cuves et stock", indisponibles);
+        List<StockClient.Jaugeage> jaugeages = safe(() -> stockClient.jaugeages(date, date), List.of(), "Cuves et stock", indisponibles);
+        ClientClient.Encours encours = safe(clientClient::encours, null, "Encours clients", indisponibles);
 
         BigDecimal ca = ventes.stream().map(ResumeCarburant::chiffreAffaires).reduce(BigDecimal.ZERO, BigDecimal::add);
         double volume = ventes.stream().mapToDouble(ResumeCarburant::volumeTotal).sum();
         long nb = ventes.stream().mapToLong(ResumeCarburant::nombreVentes).sum();
         List<StockClient.Cuve> enAlerte = cuves.stream().filter(StockClient.Cuve::enAlerte).toList();
 
-        List<String> alertes = new ArrayList<>();
-        enAlerte.forEach(c -> alertes.add(String.format("Stock bas : cuve %s (%s) a %.0f L, seuil %.0f L",
-                c.code(), c.carburantNom(), c.volumeActuel(), c.seuilAlerte())));
-        jaugeages.stream().filter(StockClient.Jaugeage::anomalie).forEach(j -> alertes.add(String.format(
-                "Coulage : cuve %s, ecart de %.1f L (%.2f %%, tolerance %.2f %%)",
-                j.cuveCode(), j.ecart(), j.ecartPourcentage(), j.toleranceAppliquee())));
-        clotures.stream().filter(Cloture::ecartHorsTolerance).forEach(c -> alertes.add(String.format(
-                "Ecart de caisse : %s, %s DH (tolere : %s DH)", c.pompiste(), c.ecart(), c.seuilEcartApplique())));
-        clotures.stream().filter(c -> c.nbIndexDiscontinus() > 0).forEach(c -> alertes.add(String.format(
-                "Index discontinu : %s, %d pistolet(s) a verifier", c.pompiste(), c.nbIndexDiscontinus())));
+        List<AlerteDTO> alertes = new ArrayList<>();
+        enAlerte.forEach(c -> alertes.add(new AlerteDTO("STOCK_BAS", c.code(), c.carburantNom(), null,
+                c.volumeActuel(), c.seuilAlerte(), null, null, null, null, null, null)));
+        jaugeages.stream().filter(StockClient.Jaugeage::anomalie).forEach(j -> alertes.add(new AlerteDTO("COULAGE",
+                j.cuveCode(), j.carburantNom(), null, null, null, j.ecart(), j.ecartPourcentage(),
+                j.toleranceAppliquee(), null, null, null)));
+        clotures.stream().filter(Cloture::ecartHorsTolerance).forEach(c -> alertes.add(new AlerteDTO("ECART_CAISSE",
+                null, null, c.pompiste(), null, null, null, null, null, c.ecart(), c.seuilEcartApplique(), null)));
+        clotures.stream().filter(c -> c.nbIndexDiscontinus() > 0).forEach(c -> alertes.add(new AlerteDTO("INDEX_DISCONTINU",
+                null, null, c.pompiste(), null, null, null, null, null, null, null, c.nbIndexDiscontinus())));
 
         return new DashboardDTO(date, ca, volume, nb, ventes, cuves, enAlerte, encours, alertes, indisponibles);
     }
@@ -70,7 +70,7 @@ public class StatistiquesService {
         try {
             return venteClient.caJournalier(debut, fin);
         } catch (FeignException e) {
-            throw BusinessException.unavailable("vente-service indisponible");
+            throw BusinessException.unavailable("Donnees de ventes indisponibles");
         }
     }
 
@@ -122,34 +122,31 @@ public class StatistiquesService {
                 clotures.stream().mapToInt(Cloture::nbIndexDiscontinus).sum());
     }
 
-    /** Bilan par pompiste, trie du plus gros manquant au plus petit. */
+    /** Bilan par pompiste, trie de l'ecart le plus defavorable (le plus negatif) au plus favorable. */
     public List<PerformancePompisteDTO> pompistes(LocalDate debut, LocalDate fin) {
         List<Cloture> clotures;
         try {
             clotures = venteClient.clotures(debut, fin);
         } catch (FeignException e) {
-            throw BusinessException.unavailable("vente-service indisponible");
+            throw BusinessException.unavailable("Donnees de ventes indisponibles");
         }
         return clotures.stream()
                 .collect(Collectors.groupingBy(Cloture::pompiste))
                 .entrySet().stream()
                 .map(e -> {
                     List<Cloture> liste = e.getValue();
-                    BigDecimal ecartTotal = liste.stream().map(Cloture::ecart).filter(Objects::nonNull)
+                    BigDecimal montantAttendu = liste.stream().map(Cloture::montantCompteurs).filter(Objects::nonNull)
                             .reduce(BigDecimal.ZERO, BigDecimal::add);
-                    BigDecimal manquants = liste.stream().map(Cloture::ecart)
-                            .filter(x -> x != null && x.signum() < 0).map(BigDecimal::negate)
-                            .reduce(BigDecimal.ZERO, BigDecimal::add);
-                    BigDecimal ca = liste.stream().map(Cloture::montantCompteurs).filter(Objects::nonNull)
+                    BigDecimal montantVerse = liste.stream().map(Cloture::montantVerseTotal).filter(Objects::nonNull)
                             .reduce(BigDecimal.ZERO, BigDecimal::add);
                     double volume = liste.stream().map(Cloture::volumeCompteurs).filter(Objects::nonNull)
                             .mapToDouble(Double::doubleValue).sum();
-                    return new PerformancePompisteDTO(e.getKey(), liste.size(), arrondi(volume), ca, ecartTotal,
-                            manquants, ecartTotal.divide(BigDecimal.valueOf(liste.size()), 2, RoundingMode.HALF_UP),
+                    return new PerformancePompisteDTO(e.getKey(), liste.size(), arrondi(volume), montantAttendu,
+                            montantVerse, montantVerse.subtract(montantAttendu),
                             (int) liste.stream().filter(Cloture::ecartHorsTolerance).count(),
                             liste.stream().mapToInt(Cloture::nbIndexDiscontinus).sum());
                 })
-                .sorted(Comparator.comparing(PerformancePompisteDTO::manquantsDH).reversed())
+                .sorted(Comparator.comparing(PerformancePompisteDTO::ecart))
                 .toList();
     }
 
